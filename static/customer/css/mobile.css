@@ -41,6 +41,10 @@
     .cq-page .cq-welcome-copy .cq-kicker { font-size: 9px; }
     .cq-page .cq-welcome-links { gap: 8px 16px; }
     .cq-page .cq-welcome-links > a { min-height: 44px; font-size: 12px; }
+    .cq-home-page .cq-welcome-copy { min-height: 280px; padding: 20px 20px 22px; }
+    .cq-home-page .cq-welcome h1,
+    html:lang(en) .cq-home-page .cq-welcome h1 { font-size: clamp(38px, 10.8vw, 46px); margin-block: 12px; }
+    .cq-home-page .cq-welcome-copy > p { line-height: 1.6; margin-bottom: 12px; }
     .cq-menu-landing-page .cq-welcome-copy { min-height: 240px; padding-block: 20px; }
     .cq-menu-landing-page .cq-welcome-copy > p { display: none; }
     .cq-page .cq-quick-booking { margin: 0 12px; padding: 0 16px; border-radius: 12px; box-shadow: 0 5px 18px #432b1709; }
@@ -59,28 +63,30 @@
     .cq-page .cq-quick-lookup { min-height: 44px; font-size: 12px; }
     .cq-quick-summary:focus-visible { outline: 2px solid var(--cq-red); outline-offset: 3px; border-radius: 8px; }
 
-    .cq-home-page .cq-benefits { gap: 8px; padding: 0; margin-top: 12px; }
-    .cq-home-page .cq-benefit { padding: 10px 8px; min-height: 58px; border: 1px solid #eadecf; border-radius: 10px; background: #fffcf7; gap: 8px; }
-    .cq-home-page .cq-benefit > span:first-child { width: 32px; height: 32px; }
-    .cq-home-page .cq-benefit strong { font-size: 11px; line-height: 1.4; }
+    .cq-home-page .cq-benefits { display: flex; gap: 8px; padding: 0 0 4px; margin-top: 10px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: #cfbda8 transparent; }
+    .cq-home-page .cq-benefit { flex: 0 0 auto; padding: 8px 10px; min-height: 48px; border: 1px solid #eadecf; border-radius: 10px; background: #fffcf7; gap: 8px; }
+    .cq-home-page .cq-benefit > span:first-child { width: 28px; height: 28px; }
+    .cq-home-page .cq-benefit strong { font-size: 13px; line-height: 1.4; white-space: nowrap; }
     .cq-home-page .cq-benefit small { display: none; }
-    .cq-home-page .cq-home-columns { padding: 12px; margin-top: 16px; gap: 0; }
+    .cq-home-page .cq-home-columns { padding: 12px; margin-top: 10px; gap: 0; }
     .cq-home-page .cq-home-combos, .cq-home-page .cq-story-refresh, .cq-home-page .cq-last-invite { padding: 20px 16px; }
     .cq-home-page .cq-home-aside, .cq-home-page .cq-moments { display: none; }
     .cq-home-page .cq-heading-row { flex-wrap: wrap; align-items: start; gap: 8px; }
+    .cq-home-page .cq-kicker { font-size: 11px; letter-spacing: 1px; }
     .cq-page .cq-heading-row h2, html:lang(en) .cq-page .cq-heading-row h2 { font-size: 27px; }
     .cq-home-page .cq-heading-row > .cq-quiet-link,
     html:lang(en) .cq-home-page .cq-heading-row > .cq-quiet-link { font-size: 12px; min-height: 44px; padding: 8px 12px; border: 1px solid #e0cbb4; border-radius: 8px; }
     .cq-home-page .cq-home-filters { position: sticky; top: 0; z-index: 5; padding: 8px 0; margin-bottom: 12px; background: #fffaf2; }
     .cq-home-page .cq-home-filters button { min-height: 44px; font-size: 12px; padding: 8px 13px; flex-shrink: 0; }
-    .cq-home-page .cq-home-filters small { font-size: 10px; }
+    .cq-home-page .cq-home-filters small { font-size: 12px; }
     .cq-home-page .cq-food-copy { padding: 10px; }
-    .cq-home-page .cq-food-category { font-size: 9px; letter-spacing: .6px; }
+    .cq-home-page .cq-food-category { font-size: 12px; letter-spacing: .3px; }
     .cq-home-page .cq-food-copy h3 { font-size: 15px; line-height: 1.45; min-height: 44px; margin: 6px 0 10px; overflow-wrap: anywhere; }
     .cq-home-page .cq-food-price { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 4px; }
     .cq-home-page .cq-food-price strong { font-size: 15px; letter-spacing: -.4px; white-space: normal; overflow-wrap: anywhere; }
     .cq-home-page .cq-food-price > button, .cq-menu-landing-page .cq-catalog-add { width: 44px; height: 44px; font-size: 26px; }
-    .cq-home-page .cq-menu-bottom { flex-wrap: wrap; font-size: 11px; gap: 4px 12px; margin-bottom: 0; }
+    /* Keep the action outside the floating chat launcher's right-hand lane. */
+    .cq-home-page .cq-menu-bottom { flex-direction: column; align-items: flex-start; padding-right: 56px; font-size: 12px; gap: 4px; margin-bottom: 0; }
     .cq-home-page .cq-menu-bottom > button { min-height: 44px; font-size: 13px; }
 
     .cq-menu-landing-page .cq-catalog { padding-block: 16px 24px !important; }
