@@ -3,7 +3,7 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="light"><title>{{ restaurant_public.name }} · Phục vụ theo bàn</title><link rel="icon" href="{% static 'customer/images/com-que-mark.svg' %}" type="image/svg+xml">
+  <meta name="color-scheme" content="light"><title>{{ restaurant_public.name }} · Phục vụ theo bàn</title><link rel="icon" href="{% static 'customer/images/com-que-logo.png' %}" type="image/png">
   <link rel="stylesheet" href="{% static 'css/staff-palette.css' %}?v=1">
   <link rel="stylesheet" href="{% static 'css/staff-mobile.css' %}?v=5">
   <link rel="stylesheet" href="{% static 'css/notifications.css' %}?v=2">
@@ -16,6 +16,7 @@
   <script src="{% static 'js/menu-recommendations.js' %}?v=2" defer></script>
   <script src="{% static 'js/staff-mobile.js' %}?v=8" defer></script>
   <script src="{% static 'js/staff-polling.js' %}?v=16" defer></script>
+    <link rel="stylesheet" href="{% static 'css/brand-logo.css' %}">
 </head>
 <body class="staff-mobile" data-notification-url="{% url 'notification_state' %}?mobile=1" data-mobile-url="{% url 'sales:mobile' %}">
 {% include 'includes/icon_sprite.html' %}

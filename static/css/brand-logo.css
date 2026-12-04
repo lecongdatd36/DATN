@@ -1,0 +1,18 @@
+/* Preserve the proportions of the illustrated Cơm Quê logo everywhere. */
+img[src*="com-que-logo.png"] { object-fit: contain; flex-shrink: 0; }
+.cq-page .cq-header-refresh .cq-wordmark { flex-direction: column; gap: 0; }
+.cq-page .cq-header-refresh .cq-wordmark > img { width: 108px; height: 72px; }
+.cq-page .cq-header-refresh .cq-wordmark strong { display: none; }
+.cq-page .cq-header-refresh .cq-wordmark small { margin-bottom: 6px; }
+.cq-page .customer-brand-footer img { width: 132px; height: 88px; padding: 0; border-radius: 0; background: transparent; }
+.cq-page .customer-brand-footer strong { display: none; }
+.admin-brand > img, .public-brand > img { width: 60px; height: 40px; }
+.management-mobile-brand > img { width: 42px; height: 28px; }
+:is(.staff-layout, .staff-mobile) .m-brand-kicker img { width: 30px; height: 20px; }
+.wf-point-brand > img { width: 69px; height: 46px; }
+.cq-sidebar-mark > img { width: 51px; height: 34px; }
+.receipt-header .receipt-logo { display: block; width: 90px; height: 60px; margin: 0 auto 5px; border-radius: 0; background: transparent; }
+@media (max-width: 760px) {
+    .cq-page .cq-header-refresh .cq-wordmark > img { width: 84px; height: 56px; }
+    .cq-page .cq-header-refresh .cq-wordmark small { font-size: 7px; letter-spacing: 1px; margin-bottom: 4px; }
+}

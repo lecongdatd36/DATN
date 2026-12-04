@@ -6,10 +6,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{% if document_type == 'invoice' %}Hóa đơn {{ invoice.invoice_code }}{% else %}Phiếu tạm tính {{ order.order_code }}{% endif %}</title>
   <link rel="stylesheet" href="{% static 'css/print-bill.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/brand-logo.css' %}">
 </head>
 <body>
   <main class="receipt">
-    <header class="receipt-header"><div class="receipt-logo">Q</div><h1>QLNH RESTAURANT</h1><p>Ứng dụng quản lý nhà hàng</p><div class="receipt-divider">✦</div><h2>{% if document_type == 'invoice' %}HÓA ĐƠN THANH TOÁN{% else %}PHIẾU TẠM TÍNH{% endif %}</h2>{% if document_type != 'invoice' %}<span class="receipt-draft">KHÔNG PHẢI HÓA ĐƠN</span>{% endif %}</header>
+    <header class="receipt-header"><img class="receipt-logo" src="{% static 'customer/images/com-que-logo.png' %}" width="90" height="60" alt="Cơm Quê"><h1>CƠM QUÊ</h1><p>Ứng dụng quản lý nhà hàng</p><div class="receipt-divider">✦</div><h2>{% if document_type == 'invoice' %}HÓA ĐƠN THANH TOÁN{% else %}PHIẾU TẠM TÍNH{% endif %}</h2>{% if document_type != 'invoice' %}<span class="receipt-draft">KHÔNG PHẢI HÓA ĐƠN</span>{% endif %}</header>
 
     <section class="receipt-meta">
       <div><span>Mã đơn</span><strong>{{ order.order_code }}</strong></div>

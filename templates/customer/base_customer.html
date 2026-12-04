@@ -9,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="{{ restaurant_public|public_name }} — {% translate 'Vị nhà · Tình quê' %}. {% translate 'Khám phá thực đơn món Việt và đặt bàn trực tuyến.' %}">
     <title>{% block title %}{{ restaurant_public|public_name }} {% translate "· Nhà hàng Việt" %}{% endblock %}</title>
-    <link rel="icon" href="{% static 'customer/images/com-que-mark.svg' %}" type="image/svg+xml">
+    <link rel="icon" href="{% static 'customer/images/com-que-logo.png' %}" type="image/png">
     {% if request.resolver_match.url_name == 'home' or request.resolver_match.view_name == 'customer_portal:menu' %}<link rel="preload" href="{% static 'customer/fonts/DancingScript-variable.ttf' %}" as="font" type="font/ttf" crossorigin>{% endif %}
     <link rel="stylesheet" href="{% static 'customer/css/customer.css' %}?v=3">
     <link rel="stylesheet" href="{% static 'css/menu-recommendations.css' %}?v=2">
@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="{% static 'customer/css/header.css' %}?v=1">
     <link rel="stylesheet" href="{% static 'customer/css/mobile.css' %}?v=2">
     {% block extra_css %}{% endblock %}
+    <link rel="stylesheet" href="{% static 'css/brand-logo.css' %}">
 </head>
 <body class="customer-layout cq-page {% block body_class %}{% endblock %}">
     <a class="customer-skip-link" href="#customer-main">{% translate "Chuyển đến nội dung chính" %}</a>
@@ -35,7 +36,7 @@
         <div class="customer-container customer-footer-grid">
             <div>
                 <a class="customer-brand customer-brand-footer" href="{% url 'home' %}">
-                    <img src="{% static 'customer/images/com-que-mark.svg' %}" width="46" height="46" alt="">
+                    <img src="{% static 'customer/images/com-que-logo.png' %}" width="132" height="88" alt="Cơm Quê">
                     <span class="customer-brand-copy"><strong>{{ restaurant_public|public_name }}</strong><small>{% translate "Vị nhà · Tình quê" %}</small></span>
                 </a>
                 <p class="customer-footer-note">{% translate "Một bữa ăn ngon bắt đầu từ sự chu đáo trong từng chi tiết." %}</p>

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="Ứng dụng quản lý nhà hàng QLNH.">
     <title>{% block title %}QLNH · Quản lý nhà hàng{% endblock %}</title>
-    <link rel="icon" href="data:,">
+    <link rel="icon" href="{% static 'customer/images/com-que-logo.png' %}" type="image/png">
     <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=7">
     <link rel="stylesheet" href="{% static 'css/staff-palette.css' %}?v=1">
@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="{% static 'css/mobile.css' %}?v=3" media="(max-width: 767.98px)">
     <link rel="stylesheet" href="{% static 'css/staff-mobile-system.css' %}?v=5" media="(max-width: 767.98px)">
     {% if mobile_tables_url %}<script>if (matchMedia('(max-width: 767.98px)').matches && new URLSearchParams(location.search).get('desktop') !== '1') location.replace('{{ mobile_tables_url|escapejs }}');</script>{% endif %}
+    <link rel="stylesheet" href="{% static 'css/brand-logo.css' %}">
 </head>
 <body class="{% if user.is_authenticated %}staff-layout{% else %}public-layout d-flex flex-column min-vh-100{% endif %}">
     {% include 'includes/icon_sprite.html' %}
@@ -30,7 +31,7 @@
         <aside class="admin-sidebar" id="admin-sidebar" aria-label="Menu quản lý">
             <div class="sidebar-header">
                 <a class="admin-brand" href="{% url 'accounts:workspace' %}" aria-label="Trang quản lý QLNH">
-                    <img src="{% static 'customer/images/com-que-mark.svg' %}" width="40" height="40" alt="">
+                    <img src="{% static 'customer/images/com-que-logo.png' %}" width="40" height="40" alt="">
                     <span class="admin-brand-copy"><strong>CƠM QUÊ</strong><small>Không gian quản lý</small></span>
                 </a>
             </div>
@@ -50,7 +51,7 @@
             <div class="management-mobile-header">{% include 'staff/mobile/header.html' with heading='Không gian làm việc' management_mobile=True %}</div>
             <header class="admin-topbar">
                 <div class="topbar-left">
-                    <a class="management-mobile-brand" href="{% url 'accounts:workspace' %}" aria-label="Trang quản lý"><img src="{% static 'customer/images/com-que-mark.svg' %}" width="32" height="32" alt=""></a>
+                    <a class="management-mobile-brand" href="{% url 'accounts:workspace' %}" aria-label="Trang quản lý"><img src="{% static 'customer/images/com-que-logo.png' %}" width="32" height="32" alt=""></a>
                     <button class="icon-button sidebar-toggle" type="button" data-sidebar-toggle aria-controls="admin-sidebar" aria-expanded="true" aria-label="Thu gọn menu"><svg class="app-icon" aria-hidden="true"><use href="#icon-menu"></use></svg>{% include 'includes/notification_badge.html' with key='total' count=nav_notifications.counts.total %}</button>
                     <div class="topbar-title"><span class="management-mobile-kicker">{{ restaurant_public.name }} / QUẢN LÝ</span><strong data-page-title>Không gian quản lý</strong><small data-live-date>Vận hành nhà hàng tập trung</small></div>
                 </div>
@@ -77,7 +78,7 @@
     {% else %}
     <header class="public-header">
         <nav class="container py-3 d-flex align-items-center justify-content-between gap-3" aria-label="Điều hướng chính">
-            <a class="public-brand" href="{% url 'home' %}"><span class="admin-brand-mark" aria-hidden="true">Q</span><span><strong>QLNH</strong><small>Quản lý nhà hàng</small></span></a>
+            <a class="public-brand" href="{% url 'home' %}"><img src="{% static 'customer/images/com-que-logo.png' %}" width="60" height="40" alt="Cơm Quê"><span><strong>QLNH</strong><small>Quản lý nhà hàng</small></span></a>
             <a class="btn btn-primary btn-sm" href="{% url 'accounts:login' %}">Đăng nhập</a>
         </nav>
     </header>
