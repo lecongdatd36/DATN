@@ -50,6 +50,26 @@ jobs:
             requirements-forecast-worker.txt
       - name: Install scheduled-worker dependencies
         run: python -m pip install -r requirements-forecast-worker.txt
+      - name: Diagnose SQL connection without exposing credentials
+        run: |
+          python - <<'PY'
+          import os
+          import django
+          django.setup()
+          from django.db import connection
+          try:
+              connection.ensure_connection()
+              print("SQL connection OK")
+          except Exception as exc:
+              message = str(exc)
+              for key, value in os.environ.items():
+                  if value and (key.startswith("SQLSERVER_") or key == "SECRET_KEY"):
+                      message = message.replace(value, "[REDACTED]")
+              print(type(exc).__name__ + ": " + message)
+              raise SystemExit(1)
+          finally:
+              connection.close()
+          PY
       - name: Check database connection and existing schema
         # Migrations belong to web deploys. This worker never migrates or seeds orders.
         run: |
