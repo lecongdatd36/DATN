@@ -17,7 +17,10 @@ jobs:
   forecast:
     # Explicitly enable after configuring secrets and deploying web migrations.
     if: vars.ORDER_FORECAST_ENABLED == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 20
     env:
       PYTHONUTF8: '1'
