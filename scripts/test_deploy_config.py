@@ -21,6 +21,8 @@ print(json.dumps({
     'hosts': settings.ALLOWED_HOSTS, 'origins': settings.CSRF_TRUSTED_ORIGINS,
     'public_url': settings.PUBLIC_BASE_URL,
     'static_backend': settings.STORAGES['staticfiles']['BACKEND'],
+    'forecast_storage': settings.ORDER_FORECAST_STORAGE,
+    'forecast_source': settings.ORDER_FORECAST_SOURCE,
 }))
 """
 
@@ -85,6 +87,14 @@ class DeploymentConfigTests(unittest.TestCase):
         self.assertEqual(data["public_url"], "https://qlnh-web.onrender.com")
         self.assertEqual(data["static_backend"], "whitenoise.storage.CompressedManifestStaticFilesStorage")
 
+    def test_render_forecasts_use_shared_database_and_reject_unknown_storage(self):
+        self.assertEqual(self.settings()["forecast_storage"], "database")
+        self.assertEqual(self.settings()["forecast_source"], "bootstrap_live")
+        self.assertEqual(self.settings({"ORDER_FORECAST_STORAGE": "files"})["forecast_storage"], "files")
+        result = self.inspect({"ORDER_FORECAST_STORAGE": "unknown"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ORDER_FORECAST_STORAGE", result.stderr)
+
     def test_postgres_profile_remains_available(self):
         data = self.settings({
             "DJANGO_SETTINGS_MODULE": "QLNH.settings",
@@ -93,13 +103,10 @@ class DeploymentConfigTests(unittest.TestCase):
         self.assertEqual(data["engine"], "django.db.backends.postgresql")
         self.assertEqual(data["name"], "original_database")
 
-    def test_local_postgres_copy_source_is_optional(self):
-        data = self.settings({"RENDER": None})
-        self.assertEqual(data["aliases"], ["default"])
-        data = self.settings({
-            "RENDER": None, "DATABASE_URL": "postgresql://unused:unused@localhost/copy_source",
-        })
-        self.assertEqual(data["aliases"], ["default", "postgres_source"])
+    def test_bootstrap_forecast_source_is_available_without_changing_database_profile(self):
+        data = self.settings({"ORDER_FORECAST_SOURCE": "bootstrap_live"})
+        self.assertEqual(data["forecast_source"], "bootstrap_live")
+        self.assertEqual(data["forecast_storage"], "database")
 
     def test_sqlserver_test_profile_excludes_postgres_copy_source(self):
         data = self.settings({
@@ -115,6 +122,13 @@ class DeploymentConfigTests(unittest.TestCase):
         self.assertEqual(data["aliases"], ["default"])
         self.assertEqual(data["engine"], "core.db.backends.sqlserver")
 
+    def test_local_postgres_copy_source_is_optional(self):
+        data = self.settings({"RENDER": None})
+        self.assertEqual(data["aliases"], ["default"])
+        data = self.settings({
+            "RENDER": None, "DATABASE_URL": "postgresql://unused:unused@localhost/copy_source",
+        })
+        self.assertEqual(data["aliases"], ["default", "postgres_source"])
 
 
 if __name__ == "__main__":

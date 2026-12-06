@@ -1,0 +1,8 @@
+# Install only in the scheduled worker; web requests never import AI packages.
+-r requirements-sqlserver.txt
+# Same training versions as requirements-forecast.txt, without notebook plotting
+# or its separate tzdata pin (the web requirements already supply tzdata).
+numpy==2.5.4
+pandas==3.1.0
+scikit-learn==1.9.1
+joblib==1.6.0

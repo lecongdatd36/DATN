@@ -1,11 +1,59 @@
 # Dự báo số đơn tự cập nhật hằng ngày
 
-Mở trực tiếp **Dự báo số đơn** trong menu quản lý, hoặc `/bao-cao/du-bao-don/`. Trang tổng quan cũng có thẻ truy cập dưới các ô thống kê. Trang riêng có biểu đồ 7 ngày và cùng kết quả đã công bố như khung dự báo đầu `/bao-cao/`; quyền Báo cáo không thay đổi. GET chỉ đọc artifact, không sinh dữ liệu hay huấn luyện mô hình.
+Mở trực tiếp **Dự báo số đơn** trong menu quản lý, hoặc `/bao-cao/du-bao-don/`. Trang tổng quan cũng có thẻ truy cập dưới các ô thống kê. Trang riêng có biểu đồ 7 ngày và cùng kết quả đã công bố như khung dự báo đầu `/bao-cao/`; quyền Báo cáo không thay đổi. GET chỉ đọc kết quả đã công bố, không sinh dữ liệu hay huấn luyện mô hình.
 
-Chức năng hiện tại là **demo dữ liệu mô phỏng**, chưa chứng minh chất lượng trên dữ liệu bán hàng thực tế. Không tạo đơn giả trong database. Không thay đổi phân quyền Báo cáo hoặc cách tính doanh thu.
+Chức năng hỗ trợ lịch sử ban đầu kết hợp đơn mới (`bootstrap_live`), demo mô phỏng và dữ liệu ứng dụng độc lập. Chất lượng trên dữ liệu bán hàng thực tế vẫn cần được đánh giá riêng. Không tạo đơn giả trong database. Không thay đổi phân quyền Báo cáo hoặc cách tính doanh thu.
 
 Để trình diễn huấn luyện và phân tích kết quả độc lập trên Colab, xem [notebook Random Forest](forecast-colab.md).
 Notebook dùng lại mã huấn luyện, chỉ tạo bộ kết quả offline; không tự công bố lên Dashboard.
+
+## Render và cập nhật hằng ngày qua cơ sở dữ liệu
+
+Chế độ `bootstrap_live` kết hợp `daily_orders.csv` ban đầu với đơn hoàn tất mới trong database. File hiện có 365 ngày, từ 06/12/2025 đến 05/12/2026. Bảy ô số đơn trống đã được người dùng xác nhận điền 0; `daily_orders.provenance.json` lưu ngày và checksum trước/sau, bản gốc được giữ tại `artifacts/ai/bootstrap_seed_input/original_daily_orders.csv` trên máy phát triển.
+
+Mốc chuyển nguồn được cố định bằng `ORDER_FORECAST_OBSERVED_FROM=2026-12-06`, không đổi theo ngày chạy:
+
+- Trước mốc: dùng số đơn từ file ban đầu, giữ nguyên ngày và số lượng.
+- Từ mốc đến hết hôm qua (giờ Việt Nam): xuất lại số đơn gốc đã hoàn tất, có thời điểm đóng trước hôm nay, từ cùng database với web. Không tính đơn hủy hoặc đơn con tách hóa đơn. Ngày đã quan sát không có đơn được ghi 0.
+- Nếu seed chứa ngày từ mốc trở đi, bỏ phần seed đó và dùng số đếm database; không cộng hai nguồn cùng ngày. Nếu lịch sử thiếu ngày, số âm, trùng ngày hoặc sai thứ tự, cập nhật thất bại thay vì tự sinh số liệu.
+- Chạy lại tái dựng chuỗi từ nguồn gốc, không nối trùng. Bộ hợp lệ cùng ngày được bỏ qua; `--force` dùng khi chủ động cần học lại.
+- Snapshot học ghi `row_origin=seed` hoặc `application_export` cho từng ngày. Metadata lưu số ngày từng nguồn. Dữ liệu ban đầu không được gọi là đơn kinh doanh đã xác minh; MAE kiểm tra cũng có thể gồm dữ liệu ban đầu.
+
+Ví dụ: 06/12 học đến 05/12 và dự báo 06–12/12. Lần chạy 07/12 lấy thêm đơn hoàn tất ngày 06/12, học lại và dự báo 07–13/12. Không tự lấy dự báo hôm trước làm số đơn thực tế để bổ sung lịch sử.
+
+### Tự động bằng GitHub Actions
+
+`.github/workflows/order-forecast.yml` chạy `python manage.py update_order_forecast` lúc **07:17 Việt Nam** (`17 0 * * *`, UTC), có nút **Run workflow**. GitHub có thể chạy trễ khi tải cao; lịch chỉ hoạt động trên nhánh mặc định và có thể bị vô hiệu hóa sau 60 ngày không có hoạt động ở repo công khai. Xem [schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+
+Runner tiêu chuẩn miễn phí cho repo công khai; repo riêng dùng hạn mức của tài khoản. Giữ sử dụng trong hạn mức để không phát sinh chi phí. Không tạo Render Cron trả phí. Xem [GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage).
+
+Triển khai:
+
+1. Đưa code, migration `reports.0003_bootstrap_forecast_source`, file `daily_orders.csv` và provenance lên nhánh mặc định. Deploy web trước bằng `bash build.sh` để có đầy đủ bảng/migration. Trên Render đặt `ORDER_FORECAST_STORAGE=database`, `ORDER_FORECAST_SOURCE=bootstrap_live`. Web chỉ đọc kết quả đã công bố, không cần pandas/sklearn.
+2. Tại GitHub repository → Settings → Secrets and variables → Actions, thêm repository secrets `FORECAST_SECRET_KEY` (khóa ngẫu nhiên riêng cho worker), `SQLSERVER_HOST`, `SQLSERVER_DB`, `SQLSERVER_USER`, `SQLSERVER_PASSWORD`; tùy chọn `SQLSERVER_PORT` (mặc định 1433). Các biến SQL phải trỏ cùng database với Render. Không lưu mật khẩu trong Git hay ảnh chụp.
+3. Repository variables: `ORDER_FORECAST_OBSERVED_FROM=2026-12-06` (cũng là mặc định của workflow), tùy chọn `ORDER_FORECAST_SEED_CSV=daily_orders.csv`. Sau khi deploy và secrets hoàn tất, đặt `ORDER_FORECAST_ENABLED=true` để bật job. Trước đó job được bỏ qua, không ghi vào database.
+4. Vào Actions → Daily order forecast → Run workflow. Chờ log `Published: source=bootstrap_live date=... run=...`; mở `/bao-cao/du-bao-don/` bằng tài khoản có quyền Báo cáo. `Already current` nghĩa là bộ trong ngày đã hợp lệ.
+5. Nếu đã tạo Render Cron cũ, tắt/xóa tác vụ đó trên Dashboard để tránh hai lịch và phí dịch vụ. Bản `render.yaml` hiện chỉ mô tả web; chỉnh file không tự xóa dịch vụ từng tạo thủ công.
+
+Workflow chỉ đọc đơn và ghi bộ kết quả dự báo, không migrate, không nhập đơn mẫu vào bảng nghiệp vụ. Nếu SQL Server chặn mạng của runner, cần xử lý ở hosting. Chưa chạy workflow thật thì chưa xác nhận được kết nối từ GitHub.
+
+Kết quả được kiểm tra CSV/metadata/checksum rồi công bố nguyên tử vào bảng `reports_orderforecastpublication`. Worker/web phải dùng cùng database và nguồn. Khóa phiên database chống chạy trùng. Khi lỗi giữ bản dự báo thành công trước đó, ghi thời điểm thất bại; GET không huấn luyện hoặc đọc model joblib.
+
+Chạy thủ công sau khi đặt các biến trên và cài `requirements-forecast-worker.txt` ở worker:
+
+```sh
+python manage.py update_order_forecast --source bootstrap_live --seed daily_orders.csv --observed-from 2026-12-06
+# Chỉ dùng khi chủ động học lại dù hôm nay đã có kết quả:
+python manage.py update_order_forecast --source bootstrap_live --seed daily_orders.csv --observed-from 2026-12-06 --force
+```
+
+Khi gọi bằng `.venv` web trên Windows, thêm `--ai-python artifacts/ai/forecast_venv/Scripts/python.exe`; không cài thư viện AI vào web. `ORDER_FORECAST_STORAGE` phải là `database` cho lệnh management này. Bản huấn luyện đầu tiên đã được công bố riêng ở chế độ file local, dưới `artifacts/ai/forecast/bootstrap_live/`; đó không phải bản công bố database trên hosting.
+
+### Các nguồn độc lập khác
+
+`mo_phong` tiếp tục dùng chuỗi demo seed 42, không ghép đơn ứng dụng. `application_export` chỉ dùng xuất đơn từ database với mốc quan sát đã xác nhận; cần tối thiểu 120 ngày liên tục. Có thể cung cấp CSV ứng dụng bằng `--input`, nguồn này không tự chuyển sang dữ liệu mẫu khi thiếu lịch sử. `bootstrap_live` cũng cần tổng lịch sử tối thiểu 120 ngày, nhưng giữ nguồn của từng ngày để phân biệt seed và ứng dụng.
+
+Phần dưới mô tả luồng **file local/offline** đã có, độc lập với bộ kết quả database trên Render.
 
 ## Luồng cập nhật
 
@@ -123,8 +171,8 @@ Các test bao gồm chuyển tháng/năm/năm nhuận; giữ seed và ngày cũ;
 - Runner PowerShell chạy thật: qua và nhận biết kết quả hôm nay đã có. Script đăng ký lịch được kiểm tra cú pháp; chạy `-WhatIf` dừng tại `Get-ScheduledTask` với `Access denied` (`0x80041003`). **Chưa đăng ký tác vụ, chưa kiểm chứng lịch chạy thực tế.** Script hoàn chỉnh ở `scripts/register_forecast_task.ps1` để chạy ngoài phiên công cụ này.
 - Múi giờ Windows thực tế: `SE Asia Standard Time`, UTC+7. Không sửa thời gian hệ thống; không triển khai hosting; chưa kiểm tra trực quan bằng trình duyệt.
 
-## Hosting: chỉ hướng dẫn, chưa triển khai
+## Hosting khác dùng chế độ file
 
-Worker lịch và web phải dùng chung **thư mục lưu trữ bền vững**, cùng root và nguồn. Worker có môi trường AI riêng; web chỉ cần thư viện chuẩn để đọc JSON/CSV. Không đưa scheduler vào mỗi web worker, không huấn luyện khi xử lý HTTP. Trên filesystem tạm/không dùng chung, cập nhật từ cron sẽ không tự xuất hiện trên web.
+Phần này chỉ áp dụng khi chủ động chọn `ORDER_FORECAST_STORAGE=files`. Worker lịch và web phải dùng chung **thư mục lưu trữ bền vững**, cùng root và nguồn. Worker có môi trường AI riêng; web chỉ cần thư viện chuẩn để đọc JSON/CSV. Không đưa scheduler vào mỗi web worker, không huấn luyện khi xử lý HTTP. Trên filesystem tạm/không dùng chung, cập nhật từ cron sẽ không tự xuất hiện trên web. Với Render, dùng chế độ database và lệnh mới ở đầu tài liệu.
 
 Ví dụ scheduler dùng UTC: chạy `0 0 * * *` tương ứng 07:00 Việt Nam; hoặc dùng cron hỗ trợ timezone với `CRON_TZ=Asia/Ho_Chi_Minh` và `0 7 * * *`. Lệnh là `<python-dieu-phoi> /duong-dan/scripts/update_forecast_daily.py --source mo_phong --root <thu-muc-dung-chung> --ai-python <python-AI>`. Thiết lập cơ chế chạy bù/retry của hosting vì cron thường không tự chạy bù. Với nhiều máy/host không dùng chung khóa filesystem tin cậy, phải thêm khóa phân tán và cơ chế công bố trên storage phù hợp trước khi mở rộng. Chưa thay đổi hoặc triển khai hosting.

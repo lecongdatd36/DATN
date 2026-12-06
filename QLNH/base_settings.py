@@ -243,9 +243,14 @@ TIME_ZONE = "Asia/Ho_Chi_Minh"
 
 # Offline daily order forecasts; each source has its own publication pointer.
 ORDER_FORECAST_ROOT = Path(os.environ.get("ORDER_FORECAST_ROOT", str(BASE_DIR / "artifacts/ai/forecast")))
-ORDER_FORECAST_SOURCE = os.environ.get("ORDER_FORECAST_SOURCE", "mo_phong")
-if ORDER_FORECAST_SOURCE not in {"mo_phong", "application_export"}:
-    raise ImproperlyConfigured("ORDER_FORECAST_SOURCE must be mo_phong or application_export.")
+ORDER_FORECAST_STORAGE = os.environ.get("ORDER_FORECAST_STORAGE", "database" if IS_RENDER else "files")
+if ORDER_FORECAST_STORAGE not in {"files", "database"}:
+    raise ImproperlyConfigured("ORDER_FORECAST_STORAGE must be files or database.")
+ORDER_FORECAST_SOURCE = os.environ.get("ORDER_FORECAST_SOURCE", "bootstrap_live" if IS_RENDER else "mo_phong")
+if ORDER_FORECAST_SOURCE not in {"mo_phong", "application_export", "bootstrap_live"}:
+    raise ImproperlyConfigured("ORDER_FORECAST_SOURCE must be mo_phong, application_export or bootstrap_live.")
+ORDER_FORECAST_OBSERVED_FROM = os.environ.get("ORDER_FORECAST_OBSERVED_FROM", "").strip()
+ORDER_FORECAST_SEED_CSV = Path(os.environ.get("ORDER_FORECAST_SEED_CSV", str(BASE_DIR / "daily_orders.csv")))
 USE_I18N = True
 USE_TZ = True
 

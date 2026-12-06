@@ -90,6 +90,12 @@ Nếu bật nhận diện, inference chạy trên server Render và cần đủ 
 
 ## Tác vụ định kỳ
 
+Dự báo số đơn dùng bảng kết quả trong SQL Server để web và tác vụ lịch đọc cùng dữ liệu. Render mặc định `ORDER_FORECAST_STORAGE=database`; Blueprint đặt nguồn `ORDER_FORECAST_SOURCE=bootstrap_live`. Web chỉ đọc snapshot đã công bố, không cài thư viện huấn luyện.
+
+Lịch huấn luyện nằm trong `.github/workflows/order-forecast.yml`, chạy **07:17 Việt Nam**, ghép `daily_orders.csv` trước 06/12/2026 với đơn hoàn tất từ database kể từ ngày đó. GitHub Actions cần repository secrets SQL Server, biến `ORDER_FORECAST_ENABLED=true` và code trên nhánh mặc định. Phải deploy web để áp dụng migration trước khi bật workflow. `render.yaml` không tạo Cron trả phí; service Render đã tạo thủ công trước đây cần được tắt riêng nếu không còn dùng.
+
+Chi tiết cấu hình, nguồn từng ngày, hạn mức miễn phí GitHub và cách kiểm tra lần chạy đầu tại [dự báo hằng ngày](forecast-daily.md#render-và-cập-nhật-hằng-ngày-qua-cơ-sở-dữ-liệu). Chưa chạy thành công trên GitHub thì không coi lịch online đã được kích hoạt. File lịch sử chỉ dùng cho AI, không chèn đơn mẫu vào database nghiệp vụ.
+
 Các lệnh sau cần chạy trên cùng database và cùng cấu hình với web service:
 
 ```sh

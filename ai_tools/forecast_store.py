@@ -13,7 +13,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 VIETNAM = ZoneInfo("Asia/Ho_Chi_Minh")
-SOURCES = ("mo_phong", "application_export")
+SOURCES = ("mo_phong", "application_export", "bootstrap_live")
 FILES = ("input.csv", "du_bao_7_ngay.csv", "evaluation.json",
          "kiem_tra_du_bao.csv", "forecast_demo.joblib")
 
@@ -86,11 +86,19 @@ def read_daily(path, source):
             raise ValueError("Daily CSV must have consecutive unique ordered dates; no filling gaps")
         if row["nguon_du_lieu"] != source:
             raise ValueError("Daily CSV source mismatch; sources must never be mixed")
+        if source == "bootstrap_live" and row.get("row_origin") not in {"seed", "application_export"}:
+            raise ValueError("Bootstrap CSV must preserve each day's origin")
         if not re.fullmatch(r"[0-9]+", row["so_don"]):
             raise ValueError("Orders must be nonnegative integers")
         previous = day
     if not rows:
         raise ValueError("Daily CSV is empty")
+    if source == "bootstrap_live":
+        origins = [row["row_origin"] for row in rows]
+        if "application_export" in origins:
+            first_live = origins.index("application_export")
+            if any(origin != "application_export" for origin in origins[first_live:]):
+                raise ValueError("Seed data cannot resume after live observation starts")
     return rows
 
 

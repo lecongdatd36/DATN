@@ -10,7 +10,7 @@ from uuid import uuid4
 import zipfile
 
 from .forecast_demo import FIELDS, extend_demo
-from .forecast_store import (SOURCES, atomic_bytes, atomic_json, csv_bytes, load_bundle,
+from .forecast_store import (atomic_bytes, atomic_json, csv_bytes, load_bundle,
                              read_daily, sha256, training_rows, vietnam_today)
 
 PLOTS = ("01_lich_su.png", "02_kiem_tra_28_ngay.png", "03_mae_theo_buoc.png",
@@ -18,7 +18,7 @@ PLOTS = ("01_lich_su.png", "02_kiem_tra_28_ngay.png", "03_mae_theo_buoc.png",
 
 
 def prepare_run(*, root, mode="demo", source="mo_phong", reference_date=None, csv_path=None):
-    if mode not in ("demo", "csv") or source not in SOURCES:
+    if mode not in ("demo", "csv") or source not in ("mo_phong", "application_export"):
         raise ValueError("Chế độ phải là demo/csv; nguồn phải là mo_phong/application_export.")
     if mode == "demo" and source != "mo_phong":
         raise ValueError("Không sinh dữ liệu mô phỏng cho nguồn application_export. Hãy chọn csv.")
