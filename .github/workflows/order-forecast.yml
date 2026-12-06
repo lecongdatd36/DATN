@@ -5,6 +5,11 @@ on:
     # 00:17 UTC = 07:17 Vietnam. Avoid the busiest start-of-hour window.
     - cron: '17 0 * * *'
   workflow_dispatch:
+    inputs:
+      retrain:
+        description: Retrain even when today already has a forecast
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -79,4 +84,4 @@ jobs:
           python manage.py check_sqlserver_connection
           python manage.py migrate --check
       - name: Merge daily history, train and publish seven days
-        run: python manage.py update_order_forecast
+        run: python manage.py update_order_forecast ${{ inputs.retrain && '--force' || '' }}
