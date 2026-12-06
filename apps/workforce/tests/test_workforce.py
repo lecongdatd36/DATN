@@ -139,7 +139,7 @@ class WorkforceTests(WorkforceFixture):
 
     def test_out_requires_in_and_window_and_active_employee(self):
         row = self.schedule()
-        with self.at(row.starts_at), self.assertRaises(ValidationError):
+        with self.at(row.starts_at), self.assertRaisesMessage(ValidationError, "Chưa tìm thấy lượt vào ca đang mở"):
             services.record_clock(employee_id=self.employee.pk, action="OUT", device=self.device)
         with self.at(row.starts_at):
             services.record_clock(employee_id=self.employee.pk, action="IN", device=self.device)

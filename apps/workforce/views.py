@@ -208,17 +208,17 @@ def face_test_api(request):
         employee__user__is_active=True, employee__job_position__is_active=True)
     if not profiles.exists():
         return JsonResponse({"ok": True, "identified": False, "recorded": False,
-            "code": "no_profiles", "message": "Chưa có mẫu khuôn mặt hợp lệ của nhân viên đang làm việc. Hãy đăng ký mẫu trước."})
+            "code": "no_profiles", "message": "Chưa có mẫu khuôn mặt hợp lệ cho nhân viên đang làm việc. Quản lý cần đăng ký mẫu trước khi kiểm thử."})
     match = best_match(sample["vector"], profiles)
     if not match:
         return JsonResponse({"ok": True, "identified": False, "recorded": False,
-            "code": "no_match", "message": "Chưa tìm thấy mẫu khớp đủ ngưỡng hoặc kết quả chưa phân biệt được giữa các nhân viên. Hãy nhìn thẳng, điều chỉnh ánh sáng và thử lại."})
+            "code": "no_match", "message": "Không tìm thấy mẫu khuôn mặt đủ tin cậy hoặc kết quả chưa phân biệt rõ giữa các nhân viên. Hãy nhìn thẳng, chọn nơi đủ sáng và thử lại; nếu vẫn lỗi, nhờ quản lý kiểm tra mẫu."})
     profile, score = match
     return JsonResponse({"ok": True, "identified": True, "recorded": False,
         "code": "identified", "name": profile.employee.full_name,
         "employee_code": profile.employee.employee_code, "similarity": round(score, 4),
         "threshold": settings.ATTENDANCE_FACE_THRESHOLD,
-        "message": "Đã tìm thấy mẫu khuôn mặt phù hợp. Đây là kết quả kiểm thử, chưa ghi nhận công; mở trang chấm công và bấm Chấm công để xác minh động tác. Hệ thống tự xác định vào ca hoặc ra ca."})
+        "message": "Đã nhận diện khuôn mặt. Đây chỉ là kiểm thử, chưa ghi công. Muốn ghi công thật, hãy mở trang chấm công và bấm Chấm công; hệ thống sẽ kiểm tra ca rồi hướng dẫn xác minh."})
 
 
 def payload(request, maximum=2_000_000):
@@ -292,7 +292,7 @@ def point(request):
 def point_api(request):
     if request.session.get("attendance_point") is not True:
         return JsonResponse({"ok": False, "done": True, "recorded": False,
-            "message": "Phiên chấm công đã hết hạn. Hãy tải lại trang."}, status=403)
+            "message": "Phiên chấm công đã hết hạn. Chưa xác nhận lượt này; hãy tải lại trang rồi bấm Chấm công để bắt đầu lại."}, status=403)
     return camera_response(request, {"session_key": request.session.session_key})
 
 
@@ -314,7 +314,7 @@ def kiosk_api(request):
     try:
         services.get_device(request.COOKIES.get(services.COOKIE_NAME))
     except PermissionDenied:
-        return JsonResponse({"ok": False, "done": True, "message": "Máy chưa được kích hoạt, đã hết hạn hoặc bị thu hồi."}, status=403)
+        return JsonResponse({"ok": False, "done": True, "message": "Thiết bị chấm công chưa được kích hoạt, đã hết hạn hoặc đã bị quản lý thu hồi. Vui lòng liên hệ quản lý."}, status=403)
     return camera_response(request, {"raw_token": request.COOKIES.get(services.COOKIE_NAME)})
 
 
@@ -324,19 +324,19 @@ def camera_response(request, source):
         if data.get("operation") == "start":
             _, ready = readiness()
             if not ready:
-                return JsonResponse({"ok": False, "message": "Máy nhận diện chưa sẵn sàng. Vui lòng liên hệ quản lý."}, status=503)
+                return JsonResponse({"ok": False, "message": "Bộ nhận diện trên máy chủ chưa sẵn sàng. Chưa bắt đầu xác minh; vui lòng báo quản lý."}, status=503)
             challenge = services.begin_challenge(action=data.get("action"), **source)
             return JsonResponse({"ok": True, "recorded": False, "id": str(challenge.pk), "step": 0,
                 **pose_feedback(0, challenge.poses[0])})
         if data.get("operation") != "frame":
-            raise ValidationError("Thao tác camera không hợp lệ.")
+            raise ValidationError("Yêu cầu camera không hợp lệ. Hãy tải lại trang và bắt đầu chấm công lại.")
         try:
             from uuid import UUID
             challenge_id = UUID(str(data.get("id")))
         except ValueError:
-            raise ValidationError("Lượt xác minh không hợp lệ.") from None
+            raise ValidationError("Không tìm thấy lượt xác minh hợp lệ. Chưa ghi công; hãy bấm Chấm công để bắt đầu lại.") from None
         return JsonResponse(services.process_frame(challenge_id=challenge_id, frame=data.get("frame"), **source))
     except PermissionDenied:
-        return JsonResponse({"ok": False, "done": True, "recorded": False, "message": "Phiên chấm công không còn hiệu lực. Hãy tải lại trang."}, status=403)
+        return JsonResponse({"ok": False, "done": True, "recorded": False, "message": "Phiên chấm công hoặc thiết bị không còn hợp lệ. Chưa xác nhận lượt này; hãy tải lại trang hoặc liên hệ quản lý."}, status=403)
     except ValidationError as error:
         return JsonResponse({"ok": False, "message": " ".join(error.messages)}, status=400)

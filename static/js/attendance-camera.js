@@ -26,14 +26,22 @@
     const timer = setTimeout(() => controller.abort(), 30000);
     try {
       const response = await fetch(url, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json', 'X-CSRFToken':csrf()}, body:JSON.stringify(body), signal:controller.signal});
-      if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Phiên làm việc hết hạn hoặc máy chủ chưa sẵn sàng. Tải lại trang và kiểm tra với quản lý.');
+      if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Không nhận được xác nhận từ máy chủ. Kết quả có thể đã ghi; hãy kiểm tra Bảng công trước khi thử lại.');
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'Chưa xử lý được yêu cầu.');
       return result;
     } catch (error) {
-      if (error.name === 'AbortError' || error instanceof TypeError) throw new Error('Mất kết nối hoặc quá thời gian. Kết quả có thể đã ghi; kiểm tra bảng công trước khi thử lại.');
+      if (error.name === 'AbortError' || error instanceof TypeError) throw new Error('Mất kết nối hoặc máy chủ phản hồi quá lâu. Kết quả có thể đã ghi; hãy kiểm tra Bảng công trước khi thử lại.');
       throw error;
     } finally { clearTimeout(timer); }
+  };
+  const cameraError = error => {
+    if (error.name === 'Error' && error.message.startsWith('Camera đã mở')) return error.message;
+    if (error.name === 'NotAllowedError' || error.name === 'SecurityError') return 'Bạn chưa cấp quyền camera cho trang này. Hãy cho phép camera trong trình duyệt rồi thử lại.';
+    if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') return 'Không tìm thấy camera trên thiết bị. Hãy kết nối camera rồi tải lại trang.';
+    if (error.name === 'NotReadableError' || error.name === 'TrackStartError') return 'Camera đang được ứng dụng khác sử dụng hoặc không hoạt động. Hãy đóng ứng dụng đó rồi thử lại.';
+    if (error.name === 'OverconstrainedError') return 'Camera không đáp ứng cấu hình cần thiết. Hãy chọn camera khác hoặc thử trên thiết bị khác.';
+    return 'Không mở được camera. Hãy kiểm tra quyền truy cập, kết nối camera và đóng ứng dụng khác đang sử dụng camera.';
   };
   const stop = () => { stream?.getTracks().forEach(track => track.stop()); stream = null; video.srcObject = null;
     const placeholder=root.querySelector('[data-camera-placeholder]');if(placeholder)placeholder.hidden=false;
@@ -41,7 +49,7 @@
   };
   const start = async () => {
     if (stream?.active) return;
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error('Camera cần HTTPS hoặc localhost. Hãy mở máy bằng địa chỉ phù hợp.');
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error('Trình duyệt chỉ cho phép camera qua HTTPS hoặc localhost. Hãy mở trang bằng HTTPS.');
     try {
       stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640}, height:{ideal:480}, facingMode:'user'}, audio:false});
       video.srcObject = stream;
@@ -49,13 +57,13 @@
       const placeholder=root.querySelector('[data-camera-placeholder]');if(placeholder)placeholder.hidden=true;
       const live=root.querySelector('[data-camera-state]');if(live){live.textContent='CAMERA TRỰC TIẾP';live.classList.add('is-active');}
       if (!video.videoWidth) await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('Camera chưa có hình ảnh.')), 10000);
+        const timer = setTimeout(() => reject(new Error('Camera đã mở nhưng chưa có hình ảnh. Kiểm tra ống kính rồi thử lại.')), 10000);
         video.addEventListener('loadeddata', () => { clearTimeout(timer); resolve(); }, {once:true});
       });
-    } catch (error) { stop(); throw new Error(error.name === 'NotAllowedError' ? 'Camera chưa được cho phép. Hãy cấp quyền camera cho trang này.' : 'Không mở được camera. Kiểm tra kết nối và đóng ứng dụng đang dùng camera.'); }
+    } catch (error) { stop(); throw new Error(cameraError(error)); }
   };
   const capture = () => {
-    if (!video.videoWidth || video.readyState < 2) throw new Error('Camera chưa sẵn sàng.');
+    if (!video.videoWidth || video.readyState < 2) throw new Error('Camera chưa có hình ảnh ổn định. Hãy chờ camera hiển thị rồi thử lại.');
     const scale = Math.min(1, 960 / video.videoWidth, 720 / video.videoHeight);
     canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -69,7 +77,7 @@
     const resetButton = root.querySelector('[data-reset]');
     cameraButton.addEventListener('click', async () => {
       cameraButton.disabled = true;
-      try { await start(); captureButton.disabled = false; say('Nhìn thẳng và chụp mẫu đầu tiên.'); }
+      try { await start(); captureButton.disabled = false; say('Camera đã sẵn sàng. Nhìn thẳng và chụp mẫu đầu tiên.'); }
       catch (error) { say(error.message, 'wf-error'); cameraButton.disabled = false; }
     });
     captureButton.addEventListener('click', () => {
@@ -82,10 +90,10 @@
         if (frames.length < 3) setTimeout(() => { if (!busy && frames.length < 3) captureButton.disabled = false; }, 1000);
       } catch (error) { say(error.message, 'wf-error'); }
     });
-    resetButton.addEventListener('click', () => { if (busy) return; frames=[]; captureButton.textContent='Chụp mẫu 1/3'; captureButton.disabled=!stream?.active; saveButton.disabled=true; say('Bắt đầu lại với 3 mẫu mới.'); });
+    resetButton.addEventListener('click', () => { if (busy) return; frames=[]; captureButton.textContent='Chụp mẫu 1/3'; captureButton.disabled=!stream?.active; saveButton.disabled=true; say('Đã xóa 3 ảnh tạm trong phiên này. Hãy chụp lại đủ 3 mẫu mới.'); });
     saveButton.addEventListener('click', async () => {
       if (busy) return;
-      if (!root.querySelector('#face-consent').checked) { say('Cần xác nhận nhân viên đồng ý trước khi lưu.', 'wf-error'); return; }
+      if (!root.querySelector('#face-consent').checked) { say('Chưa thể lưu mẫu. Hãy xác nhận nhân viên đã đồng ý đăng ký và sử dụng mẫu khuôn mặt.', 'wf-error'); return; }
       busy=true; saveButton.disabled=true; resetButton.disabled=true;
       try { const result = await post(root.dataset.saveUrl, {frames, consent:true}); say(result.message, 'wf-success'); frames=[]; stop(); cameraButton.disabled=false; captureButton.disabled=true; captureButton.textContent='Chụp mẫu 1/3'; }
       catch (error) { say(error.message, 'wf-error'); saveButton.disabled=false; }
@@ -142,8 +150,8 @@
     setText('[data-match-code]','—');setText('[data-match-score]','—');setText('[data-record-time]','—');
     setText('[data-action-label]','Tự xác định');setText('[data-record-state]','Chưa ghi nhận công');
   };
-  cancel.addEventListener('click', () => {reset(); say('Đã dừng. Bấm Chấm công để bắt đầu lượt mới. Nếu vừa gửi xác nhận, kiểm tra bảng công trước khi thử lại.');});
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { reset(); say('Đã dừng camera. Kiểm tra bảng công nếu lượt xác nhận đang được gửi.'); } });
+  cancel.addEventListener('click', () => {reset(); say('Đã hủy lượt xác minh hiện tại; lượt này chưa được xác nhận. Bấm Chấm công để bắt đầu lại. Nếu vừa gửi bước cuối, hãy kiểm tra Bảng công trước khi thử lại.');});
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { reset(); say('Camera đã dừng khi bạn rời trang. Nếu lượt xác minh vừa gửi bước cuối, hãy kiểm tra Bảng công trước khi chấm lại.'); } });
   buttons.forEach(button => button.addEventListener('click', async () => {
     if (busy) return;
     reset();const current = ++sequence;
@@ -182,7 +190,7 @@
         else say(next.message, next.code==='pose_mismatch' ? '' : 'wf-error');
       }
       if (current===sequence) {
-        say(result.identified ? 'Đã nhận diện nhưng chưa hoàn tất động tác, công chưa được ghi. Hãy thử lại và làm theo hướng dẫn quay đầu.' : (result.message || 'Chưa nhận diện được khuôn mặt. Hãy thử lại hoặc liên hệ quản lý.'), 'wf-error');
+        say(result.identified ? 'Đã nhận diện nhưng chưa hoàn tất đủ 3 bước xác minh nên chưa ghi công. Bấm Chấm công và làm theo hướng dẫn quay đầu.' : (result.message || 'Chưa nhận diện được khuôn mặt. Hãy đưa mặt vào khung, chọn nơi đủ sáng và thử lại.'), 'wf-error');
         if(stage)stage.textContent='Đã dừng · chưa ghi công';
         controls(false); stop();
         showResult();

@@ -1,9 +1,9 @@
-from datetime import timedelta
+from datetime import time, timedelta
 from unittest.mock import patch
 from django.utils import timezone
 from django.urls import reverse
 from apps.workforce import services
-from apps.workforce.models import Attendance, FaceProfile
+from apps.workforce.models import Attendance, FaceProfile, WorkShift
 from .test_workforce import WorkforceFixture, vector
 
 
@@ -62,8 +62,30 @@ class AutomaticClockTests(WorkforceFixture):
         with self.at(now):challenge=services.begin_challenge(raw_token='a'*64,action='AUTO')
         result=self.frame(challenge,now+timedelta(seconds=3))
         self.assertEqual(result['code'],'no_schedule')
+        self.assertIn('Không tìm thấy ca đã công bố',result['message'])
+        self.assertIn('kiểm tra ngày, giờ và trạng thái ca',result['message'])
         self.assertTrue(result['done']);self.assertFalse(result['recorded'])
         self.assertFalse(Attendance.objects.exists())
+
+    def test_old_open_attendance_explains_block_without_creating_a_second_record(self):
+        old_shift = WorkShift.objects.create(code='CU', name='Ca cũ', starts_at=time(8), ends_at=time(14))
+        evening_shift = WorkShift.objects.create(code='TOI', name='Ca tối', starts_at=time(20), ends_at=time(22, 30))
+        old_schedule = self.schedule(shift=old_shift)
+        current_schedule = self.schedule(shift=evening_shift)
+        Attendance.objects.create(schedule=old_schedule, checked_in_at=old_schedule.starts_at)
+        self.enroll()
+
+        with self.at(current_schedule.starts_at):
+            challenge = services.begin_challenge(raw_token='a'*64, action='AUTO')
+        result = self.frame(challenge, current_schedule.starts_at+timedelta(seconds=3))
+
+        self.assertEqual(result['code'], 'open_shift_review')
+        self.assertIn('lượt chấm công trước chưa có giờ ra', result['message'])
+        self.assertIn('Chưa tạo bản ghi mới', result['message'])
+        self.assertNotIn('Ca cũ', result['message'])
+        self.assertTrue(result['done'])
+        self.assertFalse(result['recorded'])
+        self.assertEqual(Attendance.objects.count(), 1)
 
     def test_point_has_one_clock_button_and_no_gps_controls(self):
         response=self.client.get(reverse('workforce:point'))

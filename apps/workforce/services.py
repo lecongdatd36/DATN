@@ -35,7 +35,7 @@ def manager(actor):
 def employee_ready(employee_id):
     employee = EmployeeProfile.objects.select_related("user", "job_position").get(pk=employee_id)
     if employee.employment_status != EmploymentStatus.WORKING or not employee.user.is_active or not employee.job_position.is_active:
-        raise ValidationError("Nhân viên hoặc vị trí công việc không còn hoạt động.")
+        raise ValidationError("Hồ sơ nhân viên hoặc vị trí công việc đã ngừng hoạt động; không thể phân ca hay chấm công.")
     return employee
 
 
@@ -62,15 +62,15 @@ def assign_schedule(*, actor, employee_id, shift_id, work_date, note=""):
     employee = employee_ready(employee_id)
     shift = WorkShift.objects.get(pk=shift_id)
     if not shift.is_active:
-        raise ValidationError("Ca đã ngừng sử dụng.")
+        raise ValidationError("Ca làm này đã ngừng sử dụng. Hãy chọn một ca đang hoạt động.")
     if work_date < timezone.localdate() or work_date < employee.join_date:
-        raise ValidationError("Chỉ phân ca từ hôm nay và từ ngày nhân viên vào làm.")
+        raise ValidationError("Ngày phân ca phải từ hôm nay trở đi và không trước ngày nhân viên bắt đầu làm việc.")
     start = timezone.make_aware(datetime.combine(work_date, shift.starts_at))
     end = timezone.make_aware(datetime.combine(work_date, shift.ends_at))
     if end <= start:
         end += timedelta(days=1)
     if WorkSchedule.objects.filter(employee=employee, starts_at__lt=end, ends_at__gt=start).exclude(status=WorkSchedule.Status.CANCELLED).exists():
-        raise ValidationError("Nhân viên đã có ca trùng khoảng thời gian này (kể cả lịch nháp/ca qua đêm).")
+        raise ValidationError("Nhân viên đã có lịch ca trùng thời gian này, kể cả lịch nháp hoặc ca qua đêm. Hãy chọn khung giờ khác.")
     schedule = WorkSchedule(employee=employee, shift=shift, work_date=work_date, starts_at=start, ends_at=end,
                             shift_name=shift.name, break_minutes=shift.break_minutes, grace_minutes=shift.grace_minutes,
                             note=note.strip(), created_by=actor)
@@ -85,18 +85,18 @@ def change_schedule(*, actor, schedule_id, revision, action):
     actor = manager(actor)
     schedule = WorkSchedule.objects.select_for_update().get(pk=schedule_id)
     if schedule.revision != revision:
-        raise ValidationError("Lịch đã thay đổi. Hãy tải lại trang.")
+        raise ValidationError("Lịch ca vừa được người khác cập nhật. Hãy tải lại trang rồi thử lại.")
     if Attendance.objects.filter(schedule=schedule).exists():
-        raise ValidationError("Lịch đã có công; hãy điều chỉnh công, không thay đổi lịch.")
+        raise ValidationError("Ca này đã có bản ghi chấm công nên không thể sửa hoặc hủy lịch. Hãy xử lý tại Bảng công.")
     if action == "publish" and schedule.status == WorkSchedule.Status.DRAFT:
         employee_ready(schedule.employee_id)
         if schedule.ends_at <= timezone.now():
-            raise ValidationError("Ca đã kết thúc, không thể công bố.")
+            raise ValidationError("Ca đã kết thúc nên không thể công bố. Hãy tạo lịch cho một ca sắp diễn ra.")
         schedule.status = WorkSchedule.Status.PUBLISHED
     elif action == "cancel" and schedule.status != WorkSchedule.Status.CANCELLED:
         schedule.status = WorkSchedule.Status.CANCELLED
     else:
-        raise ValidationError("Thao tác không phù hợp với trạng thái lịch.")
+        raise ValidationError("Không thể thực hiện thao tác này với trạng thái hiện tại của ca. Hãy tải lại lịch để kiểm tra.")
     schedule.revision += 1
     schedule.save(update_fields=("status", "revision"))
     log("SCHEDULE_STATE", schedule.get_status_display(), actor=actor, schedule=schedule)
@@ -104,11 +104,11 @@ def change_schedule(*, actor, schedule_id, revision, action):
 
 def validate_times(schedule, checked_in, checked_out):
     if checked_out and (not checked_in or checked_out <= checked_in):
-        raise ValidationError("Giờ ra phải sau giờ vào.")
+        raise ValidationError("Giờ ra phải sau giờ vào. Hãy kiểm tra lại cả hai mốc thời gian.")
     now = timezone.now()
     for value in (checked_in, checked_out):
         if value and (timezone.is_naive(value) or value > now or value < schedule.starts_at - timedelta(hours=1) or value > schedule.ends_at + timedelta(hours=4)):
-            raise ValidationError("Giờ công phải nằm trong khoảng 1 giờ trước đến 4 giờ sau ca và không ở tương lai.")
+            raise ValidationError("Giờ công phải từ 1 giờ trước khi ca bắt đầu đến tối đa 4 giờ sau khi ca kết thúc, và không được ở tương lai.")
 
 
 @transaction.atomic
@@ -116,43 +116,43 @@ def review_attendance(*, actor, schedule_id, revision, action, checked_in=None, 
     actor = manager(actor)
     schedule = WorkSchedule.objects.select_for_update().get(pk=schedule_id)
     if schedule.status != WorkSchedule.Status.PUBLISHED:
-        raise ValidationError("Chỉ xử lý công cho lịch đã công bố.")
+        raise ValidationError("Chỉ có thể xử lý bảng công của ca đã công bố.")
     attendance = Attendance.objects.filter(schedule=schedule).first()
     if (attendance.revision if attendance else 0) != revision:
-        raise ValidationError("Bảng công đã thay đổi. Hãy tải lại trang.")
+        raise ValidationError("Bảng công vừa được cập nhật. Hãy tải lại trang để xem dữ liệu mới rồi thử lại.")
     if schedule.employee.user_id == actor.pk:
         raise PermissionDenied("Công của chính mình cần một quản lý khác xử lý.")
     if action == "reopen":
         if not attendance or attendance.review != Attendance.Review.APPROVED or not reason.strip():
-            raise ValidationError("Chỉ mở lại công đã duyệt và phải nhập lý do.")
+            raise ValidationError("Chỉ có thể mở lại bản công đã duyệt. Hãy nhập lý do điều chỉnh.")
         attendance.review = Attendance.Review.PENDING
         attendance.approved_by = None
         attendance.approved_at = None
     elif action == "correct":
         if attendance and attendance.review == Attendance.Review.APPROVED:
-            raise ValidationError("Công đã duyệt. Hãy mở lại trước khi điều chỉnh.")
+            raise ValidationError("Bản công đã được duyệt. Hãy mở lại bản công trước khi điều chỉnh.")
         if not reason.strip():
-            raise ValidationError("Điều chỉnh hoặc ghi vắng phải có lý do.")
+            raise ValidationError("Hãy nhập lý do trước khi điều chỉnh giờ công hoặc ghi nhận vắng.")
         if not checked_in and schedule.ends_at > timezone.now():
-            raise ValidationError("Chỉ ghi vắng sau khi ca kết thúc.")
+            raise ValidationError("Chỉ có thể ghi nhận vắng sau khi ca làm đã kết thúc.")
         validate_times(schedule, checked_in, checked_out)
         attendance = attendance or Attendance(schedule=schedule, revision=0)
         attendance.checked_in_at, attendance.checked_out_at = checked_in, checked_out
         attendance.note = reason.strip()
     elif action == "approve":
         if not attendance or attendance.review == Attendance.Review.APPROVED:
-            raise ValidationError("Chưa có công để duyệt hoặc công đã được duyệt.")
+            raise ValidationError("Không có bản công chờ duyệt cho ca này, hoặc bản công đã được duyệt.")
         if schedule.ends_at > timezone.now():
-            raise ValidationError("Chỉ duyệt sau khi ca kết thúc.")
+            raise ValidationError("Chỉ có thể duyệt công sau khi ca làm đã kết thúc.")
         if attendance.checked_in_at and not attendance.checked_out_at:
-            raise ValidationError("Còn thiếu giờ ra. Hãy bổ sung trước khi duyệt.")
+            raise ValidationError("Bản công còn thiếu giờ ra. Hãy bổ sung hoặc điều chỉnh giờ ra trước khi duyệt.")
         if not attendance.checked_in_at and not attendance.note:
-            raise ValidationError("Công vắng phải có lý do.")
+            raise ValidationError("Bản công vắng cần có lý do. Hãy điều chỉnh và ghi rõ lý do trước khi duyệt.")
         attendance.review = Attendance.Review.APPROVED
         attendance.approved_by = actor
         attendance.approved_at = timezone.now()
     else:
-        raise ValidationError("Thao tác không hợp lệ.")
+        raise ValidationError("Thao tác xử lý công không hợp lệ. Hãy tải lại trang và thử lại.")
     before = Attendance.objects.filter(pk=attendance.pk).values("checked_in_at", "checked_out_at", "review").first()
     attendance.revision += 1
     attendance.full_clean()
@@ -176,15 +176,15 @@ def get_device(raw):
 
 def shared_session_digest(session_key):
     if not isinstance(session_key, str) or not 32 <= len(session_key) <= 64:
-        raise PermissionDenied("Hãy mở lại trang Chấm công để bắt đầu lượt mới.")
+        raise PermissionDenied("Phiên chấm công của thiết bị đã hết hạn. Hãy mở lại trang Chấm công để bắt đầu lượt mới.")
     if not Session.objects.filter(session_key=session_key, expire_date__gt=timezone.now()).exists():
-        raise PermissionDenied("Phiên chấm công đã hết hạn. Hãy tải lại trang.")
+        raise PermissionDenied("Phiên chấm công không còn hợp lệ. Hãy tải lại trang để bắt đầu lượt mới.")
     return salted_hmac("workforce.shared_point", session_key, algorithm="sha256").hexdigest()
 
 
 def challenge_source(raw_token, session_key):
     if raw_token and session_key:
-        raise PermissionDenied("Nguồn chấm công không hợp lệ.")
+        raise PermissionDenied("Không xác định được thiết bị hoặc phiên chấm công. Hãy tải lại trang và thử lại.")
     if session_key:
         return None, shared_session_digest(session_key)
     return get_device(raw_token), ""
@@ -194,7 +194,7 @@ def challenge_source(raw_token, session_key):
 def activate_device(*, actor, name, previous_token=""):
     actor = manager(actor)
     if not name.strip() or len(name) > 100:
-        raise ValidationError("Tên máy không hợp lệ.")
+        raise ValidationError("Tên thiết bị phải có từ 1 đến 100 ký tự và không chứa ký tự điều khiển.")
     if previous_token:
         KioskDevice.objects.filter(token_hash=token_digest(previous_token)).update(is_active=False)
     raw = secrets.token_hex(32)
@@ -219,35 +219,41 @@ def clock_target(employee, action, now):
         candidates = list(schedules.filter(starts_at__lte=now + timedelta(hours=1), ends_at__gt=now))
         # At adjacent shifts, a clocked-in previous shift must be closed first.
         if Attendance.objects.filter(schedule__employee=employee, checked_in_at__isnull=False, checked_out_at__isnull=True).exists():
-            raise ValidationError("Bạn còn ca chưa ra. Hãy chọn Ra ca hoặc nhờ quản lý xử lý.", code="open_shift")
+            raise ValidationError("Chưa thể vào ca mới vì còn lượt chấm công trước chưa có giờ ra. Vui lòng nhờ quản lý kiểm tra Bảng công.", code="open_shift")
         candidates = [s for s in candidates if not Attendance.objects.filter(schedule=s).exists()]
         if not candidates:
             upcoming = schedules.filter(starts_at__gt=now).order_by("starts_at").first()
             if upcoming:
-                local_start = timezone.localtime(upcoming.starts_at)
-                raise ValidationError(f"Ca tiếp theo bắt đầu lúc {local_start:%H:%M ngày %d/%m}. Chỉ vào ca từ 60 phút trước giờ bắt đầu.", code="outside_window")
+                raise ValidationError("Chưa đến giờ vào ca. Bạn có thể chấm công từ 60 phút trước giờ bắt đầu; hãy kiểm tra lịch ca của mình hoặc nhờ quản lý.", code="outside_window")
             draft = WorkSchedule.objects.filter(employee=employee, status=WorkSchedule.Status.DRAFT, starts_at__lte=now+timedelta(hours=1), ends_at__gt=now).exists()
             if draft:
-                raise ValidationError("Lịch ca hiện còn là bản nháp. Nhờ quản lý công bố lịch trước khi chấm công.", code="draft_shift")
+                raise ValidationError("Ca của bạn chưa được quản lý công bố nên chưa thể chấm công. Vui lòng nhờ quản lý kiểm tra lịch.", code="draft_shift")
             already = Attendance.objects.filter(schedule__in=schedules.filter(starts_at__lte=now+timedelta(hours=1), ends_at__gt=now)).exists()
             if already:
-                raise ValidationError("Ca này đã có bản ghi công. Kiểm tra bảng công hoặc nhờ quản lý điều chỉnh.", code="already_recorded")
-            raise ValidationError("Chưa có lịch ca đã công bố phù hợp với giờ hiện tại. Nhờ quản lý phân và công bố ca trước khi chấm công.", code="no_schedule")
+                raise ValidationError("Ca này đã có bản ghi chấm công nên hệ thống không tạo lượt trùng. Hãy kiểm tra Bảng công hoặc nhờ quản lý điều chỉnh.", code="already_recorded")
+            raise ValidationError("Không tìm thấy ca đã công bố phù hợp với thời điểm hiện tại. Hãy kiểm tra ngày, giờ và trạng thái ca với quản lý.", code="no_schedule")
         if len(candidates) > 1:
-            raise ValidationError("Có nhiều ca gần nhau cùng được phép vào. Nhờ quản lý kiểm tra lịch.", code="ambiguous_shift")
+            raise ValidationError("Có nhiều ca cùng phù hợp với thời điểm này. Chưa ghi công để tránh chọn nhầm ca; vui lòng nhờ quản lý kiểm tra lịch.", code="ambiguous_shift")
         return candidates[0], None
     elif action == "OUT":
-        rows = list(Attendance.objects.select_related("schedule").filter(schedule__in=schedules, checked_in_at__isnull=False,
-                    checked_out_at__isnull=True, review=Attendance.Review.PENDING, schedule__ends_at__gte=now-timedelta(hours=4)))
-        if len(rows) != 1:
-            raise ValidationError("Chưa có giờ vào ca đang mở, hoặc đã quá 4 giờ sau ca. Nhờ quản lý kiểm tra bảng công.", code="no_open_shift")
+        open_attendances = Attendance.objects.filter(
+            schedule__employee=employee, checked_in_at__isnull=False, checked_out_at__isnull=True)
+        rows = list(open_attendances.select_related("schedule").filter(
+            schedule__in=schedules, review=Attendance.Review.PENDING,
+            schedule__ends_at__gte=now-timedelta(hours=4)))
+        if len(rows) > 1:
+            raise ValidationError("Có nhiều lượt chấm công chưa ghi giờ ra trong thời hạn tự chấm. Chưa tạo bản ghi mới; vui lòng nhờ quản lý kiểm tra Bảng công.", code="ambiguous_open_shift")
+        if not rows and open_attendances.exists():
+            raise ValidationError("Còn lượt chấm công trước chưa có giờ ra hoặc đã quá thời hạn tự chấm. Chưa tạo bản ghi mới; vui lòng nhờ quản lý kiểm tra Bảng công.", code="open_shift_review")
+        if not rows:
+            raise ValidationError("Chưa tìm thấy lượt vào ca đang mở để ghi giờ ra. Nếu bạn đã vào ca, vui lòng nhờ quản lý kiểm tra Bảng công.", code="no_open_shift")
         attendance = rows[0]
         schedule = attendance.schedule
         if now <= attendance.checked_in_at:
-            raise ValidationError("Giờ ra phải sau giờ vào.")
+            raise ValidationError("Chưa thể ghi giờ ra vì thời điểm hiện tại chưa sau giờ vào ca.")
         return schedule, attendance
     else:
-        raise ValidationError("Chọn Vào ca hoặc Ra ca.")
+        raise ValidationError("Không xác định được thao tác vào ca hay ra ca. Hãy tải lại trang và thử lại.")
 
 
 def automatic_clock_action(employee, now):
@@ -256,7 +262,7 @@ def automatic_clock_action(employee, now):
         models.Q(checked_in_at__gte=now-timedelta(seconds=60)) |
         models.Q(checked_out_at__gte=now-timedelta(seconds=60))).exists()
     if recent:
-        raise ValidationError("Bạn vừa chấm công thành công. Vui lòng chờ ít nhất 60 giây trước lượt tiếp theo; kiểm tra bảng công nếu cần.", code="recent_clock")
+        raise ValidationError("Bạn vừa chấm công thành công trong 60 giây gần đây. Hệ thống tạm chặn lượt mới để tránh ghi trùng; hãy kiểm tra Bảng công hoặc chờ hết 60 giây rồi thử lại.", code="recent_clock")
     return "OUT" if Attendance.objects.filter(schedule__employee=employee,
         checked_in_at__isnull=False, checked_out_at__isnull=True).exists() else "IN"
 
@@ -289,15 +295,15 @@ def enroll_face(*, actor, employee_id, frames, consent):
     actor = manager(actor)
     employee = employee_ready(employee_id)
     if consent is not True or not isinstance(frames, list) or len(frames) != 3:
-        raise ValidationError("Cần xác nhận đồng ý và chụp đủ 3 mẫu khuôn mặt.")
+        raise ValidationError("Cần xác nhận nhân viên đồng ý và chụp đủ 3 ảnh khuôn mặt riêng biệt trước khi lưu.")
     samples = [extract_frame(frame) for frame in frames]
     if len({sample["hash"] for sample in samples}) != 3:
-        raise ValidationError("Ba ảnh phải được chụp riêng, không dùng lại một ảnh.")
+        raise ValidationError("Ba mẫu phải là ba lần chụp riêng. Hãy chụp lại, không dùng lại cùng một ảnh.")
     vectors = [sample["vector"] for sample in samples]
     if any(cosine(vectors[0], v) < 0.45 for v in vectors[1:]):
-        raise ValidationError("Các mẫu không nhất quán. Hãy chụp lại cùng một nhân viên.")
+        raise ValidationError("Ba mẫu khuôn mặt không khớp đủ tốt. Hãy chụp lại cùng một nhân viên, đủ sáng và nhìn rõ camera.")
     if best_match(vectors[0], FaceProfile.objects.exclude(employee=employee), threshold=0.45, margin=0):
-        raise ValidationError("Khuôn mặt gần trùng hồ sơ nhân viên khác. Hãy kiểm tra trước khi đăng ký.")
+        raise ValidationError("Mẫu khuôn mặt này gần trùng hồ sơ của nhân viên khác. Dừng đăng ký và nhờ quản lý kiểm tra trước.")
     profile, _ = FaceProfile.objects.update_or_create(employee=employee, defaults={"embeddings": vectors,
         "model_version": MODEL_VERSION, "consent_at": timezone.now(), "enrolled_by": actor})
     log("FACE_ENROLL", f"Đăng ký lại 3 mẫu khuôn mặt cho {employee.employee_code}; đã xác nhận đồng ý.", actor=actor)
@@ -318,12 +324,12 @@ def begin_challenge(*, action, raw_token=None, session_key=None):
     workforce_lock()
     device, digest = challenge_source(raw_token, session_key)
     if action not in ("AUTO", "IN", "OUT"):
-        raise ValidationError("Chọn Vào ca hoặc Ra ca.")
+        raise ValidationError("Không xác định được thao tác chấm công. Hãy tải lại trang và bắt đầu lại.")
     now = timezone.now()
     source_rows = FaceChallenge.objects.filter(device=device, session_digest=digest)
     latest = source_rows.order_by("-created_at").first()
     if latest and now - latest.created_at < timedelta(seconds=3):
-        raise ValidationError("Vui lòng chờ vài giây trước khi thử lại.")
+        raise ValidationError("Bạn vừa bắt đầu một lượt chấm công. Hãy chờ vài giây rồi thử lại.")
     # Bound history without keeping camera images or templates in challenge rows.
     FaceChallenge.objects.filter(expires_at__lt=now-timedelta(days=1)).delete()
     source_rows.filter(used_at__isnull=True).update(used_at=now)
@@ -339,31 +345,31 @@ def process_frame(*, challenge_id, frame, raw_token=None, session_key=None):
     challenge = FaceChallenge.objects.select_for_update().filter(pk=challenge_id, device=device, session_digest=digest).first()
     now = timezone.now()
     if not challenge or challenge.used_at or challenge.expires_at <= now:
-        raise ValidationError("Lượt xác minh đã hết hạn hoặc đã sử dụng. Hãy bắt đầu lại.")
+        raise ValidationError("Lượt xác minh đã hết hạn hoặc đã hoàn tất, nên không thể dùng lại. Hãy bấm Chấm công để bắt đầu lượt mới.")
     if challenge.last_attempt_at and now - challenge.last_attempt_at < timedelta(milliseconds=600):
-        raise ValidationError("Hãy giữ tư thế một chút trước khi chụp tiếp.")
+        raise ValidationError("Hãy giữ yên khuôn mặt một chút rồi mới chụp khung hình tiếp theo.")
     challenge.attempts += 1
     challenge.last_attempt_at = now
     if challenge.attempts > 24:
         challenge.used_at = now
         challenge.save()
-        return {"ok": False, "done": True, "message": "Đã thử quá nhiều lần. Hãy bắt đầu lại."}
+        return {"ok": False, "done": True, "message": "Camera chưa hoàn tất xác minh sau nhiều lần thử. Hãy bắt đầu lại và làm theo hướng dẫn; nếu vẫn lỗi, nhờ quản lý kiểm tra."}
     identified_name = None
     recognition = {}
     feedback = {}
     try:
         sample = extract_frame(frame)
         if sample["hash"] in challenge.frame_hashes:
-            raise ValidationError("Ảnh bị lặp. Hãy đứng trước camera và chụp lại.")
+            raise ValidationError("Camera gửi lại một khung hình cũ. Hãy giữ yên trước camera và chờ hướng dẫn chụp tiếp.")
         profiles = FaceProfile.objects.select_related("employee").filter(model_version=MODEL_VERSION,
             employee__employment_status=EmploymentStatus.WORKING, employee__user__is_active=True, employee__job_position__is_active=True)
         match = best_match(sample["vector"], profiles)
         if not match:
-            raise ValidationError("Chưa thấy rõ khuôn mặt đã đăng ký. Đưa mặt về khung, quay nhẹ và giữ yên.", code="face_not_matched")
+            raise ValidationError("Chưa nhận diện được khuôn mặt đã đăng ký. Đưa mặt vào giữa khung, chọn nơi đủ sáng và thử lại; nếu tiếp tục lỗi, nhờ quản lý kiểm tra mẫu.", code="face_not_matched")
         profile = match[0]
         if challenge.employee_id and (profile.employee_id != challenge.employee_id or profile.updated_at != challenge.profile_version):
             challenge.used_at = now
-            raise ValidationError("Người chấm công hoặc hồ sơ đã thay đổi. Hãy bắt đầu lại.")
+            raise ValidationError("Hồ sơ nhân viên đã thay đổi trong lúc xác minh. Chưa ghi công; hãy bấm Chấm công để bắt đầu lại.")
         identified_name = profile.employee.full_name
         recognition = {"employee_code": profile.employee.employee_code, "similarity": round(match[1], 4),
             "threshold": settings.ATTENDANCE_FACE_THRESHOLD}
@@ -375,7 +381,7 @@ def process_frame(*, challenge_id, frame, raw_token=None, session_key=None):
                 raise
             if challenge.action != "AUTO" and challenge.action != resolved:
                 challenge.used_at = now
-                raise ValidationError("Giờ công đã thay đổi trong lúc xác minh. Kiểm tra bảng công rồi bắt đầu lại.", code="clock_changed")
+                raise ValidationError("Trạng thái giờ công đã thay đổi trong lúc xác minh. Chưa ghi lượt này; hãy kiểm tra Bảng công rồi bắt đầu lại.", code="clock_changed")
             challenge.action = resolved
             challenge.employee = profile.employee
             challenge.profile_version = profile.updated_at
@@ -387,7 +393,7 @@ def process_frame(*, challenge_id, frame, raw_token=None, session_key=None):
             raise
         if challenge.step and challenge.neutral_yaw is None:
             challenge.used_at = now
-            raise ValidationError("Lượt xác minh cũ đã thay đổi. Bấm Chấm công để bắt đầu lại.", code="restart")
+            raise ValidationError("Lượt xác minh không còn đồng bộ. Chưa ghi công; hãy bấm Chấm công để bắt đầu lại.")
         expected_pose = challenge.poses[challenge.step]
         feedback = pose_feedback(sample["yaw"], expected_pose, challenge.neutral_yaw)
         if not pose_matches(sample["yaw"], expected_pose, challenge.neutral_yaw):
@@ -400,7 +406,7 @@ def process_frame(*, challenge_id, frame, raw_token=None, session_key=None):
         challenge.step += 1
         if challenge.step == len(challenge.poses):
             if now - challenge.created_at < timedelta(seconds=2):
-                raise ValidationError("Thao tác quá nhanh. Hãy thử lại.")
+                raise ValidationError("Lượt xác minh hoàn tất quá nhanh. Hãy giữ yên và làm theo đủ hướng dẫn rồi thử lại.")
             # A savepoint ensures a failed clock cannot leave a partial record.
             with transaction.atomic():
                 attendance = record_clock(employee_id=profile.employee_id, action=challenge.action, device=device, session_key=session_key)

@@ -29,18 +29,18 @@ def engine():
         import cv2
         import numpy as np
     except ImportError:
-        raise ValidationError("Máy chủ chưa cài bộ nhận diện. Xem hướng dẫn ca làm/chấm công.") from None
+        raise ValidationError("Máy chủ chưa cài đủ thư viện nhận diện khuôn mặt. Vui lòng báo quản lý để cấu hình lại dịch vụ.") from None
     root = Path(settings.ATTENDANCE_MODEL_ROOT)
     for name, expected in MODELS.items():
         path = root / name
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-            raise ValidationError("Mô hình nhận diện chưa có hoặc sai checksum. Hãy chạy setup_attendance_models.py.")
+            raise ValidationError("Mô hình nhận diện chưa được cài đặt đúng. Quản lý cần chạy scripts/setup_attendance_models.py khi build dịch vụ.")
     try:
         cv2.setNumThreads(1)
         detector = cv2.FaceDetectorYN.create(str(root / "face_detection_yunet_2023mar.onnx"), "", (640, 480), 0.9, 0.3, 5000)
         recognizer = cv2.FaceRecognizerSF.create(str(root / "face_recognition_sface_2021dec.onnx"), "")
     except cv2.error:
-        raise ValidationError("Không nạp được mô hình nhận diện trên máy chủ.") from None
+        raise ValidationError("Máy chủ không nạp được mô hình nhận diện. Vui lòng báo quản lý kiểm tra cấu hình.") from None
     return cv2, np, detector, recognizer
 
 
@@ -54,10 +54,10 @@ def readiness():
 
 def normalize(vector):
     if not isinstance(vector, list) or len(vector) != 128 or any(type(x) not in (float, int) or not math.isfinite(x) for x in vector):
-        raise ValidationError("Mẫu khuôn mặt không hợp lệ.")
+        raise ValidationError("Dữ liệu mẫu khuôn mặt không hợp lệ. Hãy chụp lại mẫu.")
     length = math.sqrt(sum(x*x for x in vector))
     if length < 1e-8:
-        raise ValidationError("Mẫu khuôn mặt không hợp lệ.")
+        raise ValidationError("Không đọc được đặc trưng khuôn mặt. Hãy chụp lại trong điều kiện đủ sáng.")
     return [float(x / length) for x in vector]
 
 
@@ -114,15 +114,15 @@ def pose_feedback(yaw, pose, baseline=None):
 
 def extract_frame(encoded):
     if not isinstance(encoded, str) or not encoded.startswith("data:image/jpeg;base64,") or len(encoded) > 650000:
-        raise ValidationError("Ảnh camera không hợp lệ hoặc quá lớn (tối đa 480 KB).")
+        raise ValidationError("Ảnh camera không hợp lệ hoặc vượt quá 480 KB. Hãy giữ khuôn mặt trong khung và thử lại.")
     try:
         raw = base64.b64decode(encoded.split(",", 1)[1], validate=True)
         with Image.open(io.BytesIO(raw)) as image:
             if image.format != "JPEG" or not 160 <= image.width <= 1280 or not 160 <= image.height <= 960:
-                raise ValidationError("Ảnh phải là JPEG từ 160 đến 1280×960 pixel.")
+                raise ValidationError("Ảnh cần là JPEG, rộng 160–1280 px và cao 160–960 px. Hãy thử lại bằng camera.")
             rgb = ImageOps.exif_transpose(image).convert("RGB")
     except (binascii.Error, OSError, UnidentifiedImageError, Image.DecompressionBombError):
-        raise ValidationError("Không đọc được ảnh camera.") from None
+        raise ValidationError("Không đọc được ảnh từ camera. Hãy giữ yên và thử chụp lại.")
     cv2, np, detector, recognizer = engine()
     image = cv2.cvtColor(np.array(rgb), cv2.COLOR_RGB2BGR)
     height, width = image.shape[:2]
@@ -131,19 +131,19 @@ def extract_frame(encoded):
             detector.setInputSize((width, height))
             _, faces = detector.detect(image)
             if faces is None or len(faces) != 1:
-                raise ValidationError("Chỉ một người đứng trước camera, mặt rõ và đủ sáng.")
+                raise ValidationError("Cần có đúng một người trước camera. Hãy đứng một mình, để mặt rõ và đủ sáng.")
             face = faces[0]
             x, y, w, h = (int(value) for value in face[:4])
             if min(w, h) < 85 or x < 0 or y < 0 or x+w > width or y+h > height:
-                raise ValidationError("Đứng gần hơn và đưa toàn bộ khuôn mặt vào khung.")
+                raise ValidationError("Khuôn mặt đang quá nhỏ hoặc bị khuất. Hãy đứng gần hơn và đưa trọn mặt vào khung.")
             crop = cv2.cvtColor(image[y:y+h, x:x+w], cv2.COLOR_BGR2GRAY)
             if not 35 <= float(crop.mean()) <= 230 or cv2.Laplacian(crop, cv2.CV_64F).var() < 25:
-                raise ValidationError("Ảnh mờ hoặc thiếu/thừa sáng. Giữ yên và điều chỉnh ánh sáng.")
+                raise ValidationError("Ảnh bị mờ hoặc thiếu/thừa sáng. Hãy giữ yên, điều chỉnh ánh sáng rồi thử lại.")
             eyes_mid = (face[4] + face[6]) / 2
             eye_distance = abs(float(face[6] - face[4]))
             yaw = float((face[8] - eyes_mid) / max(eye_distance, 1))
             aligned = recognizer.alignCrop(image, face)
             vector = recognizer.feature(aligned).flatten().astype(float).tolist()
         except cv2.error:
-            raise ValidationError("Chưa xử lý được khuôn mặt. Hãy nhìn camera và thử lại.") from None
+            raise ValidationError("Chưa xử lý được khung hình khuôn mặt. Hãy nhìn thẳng camera và thử lại.") from None
     return {"vector": normalize(vector), "yaw": yaw, "hash": hashlib.sha256(raw).hexdigest()}
