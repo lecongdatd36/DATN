@@ -68,12 +68,17 @@ def cosine(first, second):
 def best_match(vector, profiles, threshold=None, margin=None):
     threshold = settings.ATTENDANCE_FACE_THRESHOLD if threshold is None else threshold
     margin = settings.ATTENDANCE_FACE_MARGIN if margin is None else margin
+    try:
+        query = normalize(vector)
+    except ValidationError:
+        return None
     scores = []
     for profile in profiles:
         if profile.model_version != MODEL_VERSION or not profile.embeddings:
             continue
         try:
-            score = max(cosine(vector, sample) for sample in profile.embeddings)
+            score = max(sum(a*b for a, b in zip(query, normalize(sample)))
+                        for sample in profile.embeddings)
         except ValidationError:
             continue
         scores.append((profile, score))

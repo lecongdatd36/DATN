@@ -56,7 +56,7 @@
       await video.play();
       const placeholder=root.querySelector('[data-camera-placeholder]');if(placeholder)placeholder.hidden=true;
       const live=root.querySelector('[data-camera-state]');if(live){live.textContent='CAMERA TRỰC TIẾP';live.classList.add('is-active');}
-      if (!video.videoWidth) await new Promise((resolve, reject) => {
+      if (!video.videoWidth || video.readyState < 2) await new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('Camera đã mở nhưng chưa có hình ảnh. Kiểm tra ống kính rồi thử lại.')), 10000);
         video.addEventListener('loadeddata', () => { clearTimeout(timer); resolve(); }, {once:true});
       });
@@ -158,16 +158,22 @@
     controls(true); progress.value=0; person.textContent='Đang xác minh khuôn mặt';
     if(identity)identity.textContent='Chưa ghi nhận công';
     if(shift)shift.textContent='';
+    let preparationFailed = false;
     try {
-      await start();
+      // Camera permission/startup and server model warm-up are independent.
+      const [, initial] = await Promise.all([
+        start().then(() => { if (preparationFailed || current !== sequence) stop(); }),
+        post(root.dataset.apiUrl, {operation:'start', action:button.dataset.clockAction}),
+      ]);
       if (current !== sequence) { stop(); return; }
-      say('Đang chuẩn bị lượt xác minh…');
-      let result = await post(root.dataset.apiUrl, {operation:'start', action:button.dataset.clockAction});
+      let result = initial;
       if(current!==sequence)return;
       const id = result.id;
       feedback(result);
       for (let attempt=0; attempt<24 && current===sequence; attempt++) {
-        await sleep(1200);
+        // The first frame is ready now. Two later intervals still provide at
+        // least two seconds for the three-pose challenge before recording.
+        if (attempt > 0) await sleep(1000);
         if (current !== sequence) return;
         const next = await post(root.dataset.apiUrl, {operation:'frame', id, frame:capture()});
         if (current !== sequence) return;
@@ -195,6 +201,6 @@
         controls(false); stop();
         showResult();
       }
-    } catch (error) { if (current===sequence) { say(error.message, 'wf-error'); controls(false); stop(); showResult(); } }
+    } catch (error) { preparationFailed = true; if (current===sequence) { say(error.message, 'wf-error'); controls(false); stop(); showResult(); } }
   }));
 })();
