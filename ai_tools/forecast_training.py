@@ -181,6 +181,19 @@ def train(input_path, output, source, reference_date, run_id):
         "limitation": ("Du lieu mo phong; chua chung minh hieu qua thuc te." if source == "mo_phong" else "Can danh gia them tren du lieu ban hang thuc te."),
     }
 
+    if source == "bootstrap_live":
+        seed = [row for row in rows if row["row_origin"] == "seed"]
+        live = [row for row in rows if row["row_origin"] == "application_export"]
+        report["history_origins"] = {
+            "seed_days": len(seed), "application_days": len(live),
+            "seed_last_date": seed[-1]["ngay"] if seed else None,
+            "application_first_date": live[0]["ngay"] if live else None,
+        }
+        report["limitation"] = (
+            "Lich su ban dau do nguoi dung cung cap, ket hop don hoan tat tu ung dung. "
+            "Chi so danh gia co the bao gom du lieu ban dau; chua chung minh chat luong tren don that."
+        )
+
     joblib.dump(
         {
             "schema_version": 1,

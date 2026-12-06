@@ -12,7 +12,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--source", choices=("mo_phong", "application_export"), required=True)
+    from ai_tools.forecast_store import SOURCES
+    parser.add_argument("--source", choices=SOURCES, required=True)
     parser.add_argument("--reference-date", type=date.fromisoformat, required=True)
     parser.add_argument("--run-id", required=True)
     args = parser.parse_args()

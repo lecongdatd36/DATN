@@ -32,3 +32,10 @@ services:
         value: "0"
       - key: WEB_CONCURRENCY
         value: "2"
+      - key: ORDER_FORECAST_STORAGE
+        value: database
+      - key: ORDER_FORECAST_SOURCE
+        value: bootstrap_live
+
+  # Daily training runs in .github/workflows/order-forecast.yml.
+  # Enable it in GitHub after setting secrets; no paid Render cron is created.

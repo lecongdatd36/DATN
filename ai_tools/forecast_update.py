@@ -56,7 +56,8 @@ def update_forecast(project, root, source="mo_phong", reference_date=None,
             rows = training_rows(input_path, source, reference_date)
             folder = directory / "runs" / run_id
             folder.mkdir(parents=True, exist_ok=False)
-            atomic_bytes(folder / "input.csv", csv_bytes(rows, FIELDS))
+            fields = FIELDS + ["row_origin"] if source == "bootstrap_live" else FIELDS
+            atomic_bytes(folder / "input.csv", csv_bytes(rows, fields))
             logs = root / "logs"
             logs.mkdir(parents=True, exist_ok=True)
             log_path = logs / f"{run_id}.log"

@@ -4,7 +4,9 @@
         <h2 id="order-forecast-title" class="h5 mb-0">
             AI dự báo số đơn theo ngày
         </h2>
-        {% if order_forecast.is_demo %}
+        {% if order_forecast.is_bootstrap %}
+            <span class="badge text-bg-info">Lịch sử ban đầu + đơn từ hệ thống</span>
+        {% elif order_forecast.is_demo %}
             <span class="badge text-bg-warning">Dữ liệu mô phỏng</span>
         {% else %}
             <span class="badge text-bg-info">Dữ liệu ứng dụng</span>
@@ -63,7 +65,14 @@
             {{ order_forecast.baseline_mae|floatformat:2 }} đơn/ngày.
         </p>
         <p class="small text-secondary mb-0">
-            {% if order_forecast.is_demo %}
+            {% if order_forecast.is_bootstrap %}
+            Mô hình học từ lịch sử ban đầu bạn cung cấp và các ngày đã hoàn tất từ hệ thống.
+            {% if order_forecast.history_origins %}
+            Bộ học gồm {{ order_forecast.history_origins.seed_days }} ngày lịch sử ban đầu
+            và {{ order_forecast.history_origins.application_days }} ngày từ hệ thống.
+            {% endif %}
+            Sai số kiểm tra có thể bao gồm lịch sử ban đầu, chưa phản ánh riêng chất lượng trên đơn thật mới.
+            {% elif order_forecast.is_demo %}
             Mô hình Random Forest học từ dữ liệu mô phỏng.
             Kết quả dùng trình diễn, chưa chứng minh hiệu quả
             trên dữ liệu bán hàng thực tế.

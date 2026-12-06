@@ -1,0 +1,16 @@
+{
+  "source_note": "Lich su ban dau do nguoi dung cung cap; chua xac minh la giao dich kinh doanh thuc te.",
+  "original_sha256": "c40bca63832d87c9eda20d4a3f356aca47906c947efb347ee491429a062e68f0",
+  "prepared_sha256": "40218f8986fcac6ff2d39853ec256ca26499f75e283c609757fcd7e0900276f7",
+  "zero_assumed_dates": [
+    "2026-08-29",
+    "2026-08-30",
+    "2026-09-09",
+    "2026-09-16",
+    "2026-09-23",
+    "2026-09-30",
+    "2026-11-29"
+  ],
+  "zero_assumption": "User explicitly selected zero orders for these previously empty counts.",
+  "live_observed_from": "2026-12-06"
+}

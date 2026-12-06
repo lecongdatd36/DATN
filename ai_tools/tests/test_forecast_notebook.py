@@ -51,7 +51,7 @@ class ForecastNotebookTests(unittest.TestCase):
         self.assertEqual(list(self.root.iterdir()), [])
 
     def test_invalid_mode_and_source_are_rejected(self):
-        for mode, source in (("invalid", "mo_phong"), ("demo", "invalid")):
+        for mode, source in (("invalid", "mo_phong"), ("demo", "invalid"), ("csv", "bootstrap_live")):
             with self.subTest(mode=mode), self.assertRaises(ValueError):
                 prepare_run(root=self.root, mode=mode, source=source)
 
