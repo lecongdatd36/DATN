@@ -57,7 +57,7 @@
             <div class="table-card-actions">
                 {% if table.current_status == 'occupied' %}
                     <div class="table-primary-action">
-                    {% if table.current_order_id and access.can_view_orders %}<a class="btn {% if table.current_order_status == 'PAYMENT_REQUESTED' %}btn-success{% else %}btn-primary{% endif %}" href="{% url 'sales:workspace' %}?order={{ table.current_order_id }}#sales-order">{% if table.current_order_status == 'PAYMENT_REQUESTED' and access.can_collect_payments %}Mở thanh toán{% else %}Mở trong Bán hàng{% endif %}</a>
+                    {% if table.current_order_id and access.can_view_orders %}<a class="btn btn-primary" href="{% url 'sales:workspace' %}?order={{ table.current_order_id }}#sales-order">{% if table.current_order_status == 'PAYMENT_REQUESTED' and access.can_collect_payments %}Mở thanh toán{% else %}Mở trong Bán hàng{% endif %}</a>
                     {% elif table.current_visit_id and access.can_manage_orders %}<a class="btn btn-primary" href="{% url 'orders:open' %}?booking={{ table.current_visit_id }}">Mở đơn &amp; gọi món</a>
                     {% elif access.can_view_orders %}<a class="btn btn-primary" href="{% url 'sales:workspace' %}?table={{ table.pk }}">Mở tại Bán hàng</a>{% endif %}
                     {% if table.current_order_id and access.can_view_orders %}<a class="btn btn-outline-secondary" href="{% url 'orders:detail' table.current_order_id %}">Xem đơn</a>{% endif %}
@@ -67,15 +67,15 @@
                     {% if not table.current_order_has_sent_items %}{% if table.current_visit_id and access.can_manage_bookings and access.can_manage_orders %}<a class="text-danger" href="{% url 'bookings:cancel_seated' table.current_visit_id %}" data-confirm-action data-revision="{{ table.current_visit_revision }}" data-confirm-reason="true" data-confirm-tone="danger" data-confirm-title="Hủy bàn {{ table.code }}?" data-confirm-message="Chỉ hủy được khi chưa gửi món xuống Bếp." data-confirm-label="Hủy bàn">Hủy bàn</a>{% elif table.current_order_id and not table.current_order_booking_id and access.can_manage_orders %}<a class="text-danger" href="{% url 'sales:action' 'cancel' %}" data-confirm-action data-revision="{{ table.current_order_revision }}" data-order-id="{{ table.current_order_id }}" data-confirm-reason="true" data-confirm-tone="danger" data-confirm-title="Hủy bàn {{ table.code }}?" data-confirm-message="Chỉ hủy được khi chưa gửi món xuống Bếp. Đơn sẽ bị hủy và bàn chuyển sang trạng thái cần dọn." data-confirm-label="Hủy bàn">Hủy bàn</a>{% endif %}{% endif %}
                     {% if table.current_visit_id and access.can_view_bookings %}<a href="{% url 'bookings:detail' table.current_visit_id %}">Chi tiết đặt bàn</a>{% endif %}
                     </div>
-                    {% if table.current_order_id and access.can_collect_payments %}<button class="btn btn-success mt-2 w-100" type="button" data-bs-toggle="modal" data-bs-target="#quick-payment-{{ table.current_order_id }}">Thanh toán nhanh bàn {{ table.code }}</button>{% endif %}
+                    {% if table.current_order_id and access.can_collect_payments %}<button class="btn btn-primary mt-2 w-100" type="button" data-bs-toggle="modal" data-bs-target="#quick-payment-{{ table.current_order_id }}">Thanh toán nhanh bàn {{ table.code }}</button>{% endif %}
                 {% elif table.current_status == 'reserved' %}
                     {% if table.held_booking_id %}
-                    {% if table.held_booking_status == 'CONFIRMED' and access.can_manage_bookings and access.can_manage_orders %}<a class="btn btn-warning" href="{% url 'bookings:transition' table.held_booking_id 'SEATED' %}" data-confirm-action data-revision="{{ table.held_booking_revision }}" data-status="CONFIRMED" data-confirm-title="Nhận khách vào bàn {{ table.code }}?" data-confirm-message="Lượt khách sẽ bắt đầu và hệ thống mở đơn để gọi món ngay." data-confirm-label="Nhận khách & gọi món">Nhận khách &amp; gọi món</a>{% elif access.can_view_bookings %}<a class="btn btn-warning" href="{% url 'bookings:detail' table.held_booking_id %}">Xem lịch đặt</a>{% endif %}
+                    {% if table.held_booking_status == 'CONFIRMED' and access.can_manage_bookings and access.can_manage_orders %}<a class="btn btn-primary" href="{% url 'bookings:transition' table.held_booking_id 'SEATED' %}" data-confirm-action data-revision="{{ table.held_booking_revision }}" data-status="CONFIRMED" data-confirm-title="Nhận khách vào bàn {{ table.code }}?" data-confirm-message="Lượt khách sẽ bắt đầu và hệ thống mở đơn để gọi món ngay." data-confirm-label="Nhận khách & gọi món">Nhận khách &amp; gọi món</a>{% elif access.can_view_bookings %}<a class="btn btn-primary" href="{% url 'bookings:detail' table.held_booking_id %}">Xem lịch đặt</a>{% endif %}
                     {% endif %}
                 {% elif table.current_status == 'cleaning' and access.can_manage_orders %}
-                    <form method="post" action="{% url 'sales:finish_cleaning' table.pk %}">{% csrf_token %}<button class="btn btn-warning">Đã dọn xong</button></form>
+                    <form method="post" action="{% url 'sales:finish_cleaning' table.pk %}">{% csrf_token %}<button class="btn btn-primary">Đã dọn xong</button></form>
                 {% elif table.current_status == 'empty' %}
-                    {% if access.can_manage_orders %}<a class="btn btn-success" href="{% url 'sales:workspace' %}?open_table={{ table.pk }}#sales-tables">Nhận khách &amp; gọi món</a>{% endif %}
+                    {% if access.can_manage_orders %}<a class="btn btn-primary" href="{% url 'sales:workspace' %}?open_table={{ table.pk }}#sales-tables">Nhận khách &amp; gọi món</a>{% endif %}
                 {% elif access.can_manage_seating %}
                     <a class="btn btn-outline-secondary" href="{% url 'seating:table_update' table.pk %}">Cập nhật bàn</a>
                 {% endif %}
@@ -127,7 +127,7 @@
                     </div>
                     <div class="modal-footer">
                         <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Đóng</button>
-                        <button class="btn btn-success" type="submit">Xác nhận thanh toán</button>
+                        <button class="btn btn-primary" type="submit">Xác nhận thanh toán</button>
                     </div>
                 </form>
             </div>
