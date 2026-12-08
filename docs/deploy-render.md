@@ -20,6 +20,8 @@ Trong Render Dashboard, mở **Web Service đang chạy**:
 
 `start.sh` chạy Gunicorn, bind vào `$PORT`, mặc định 2 worker, 2 thread/worker và timeout 120 giây; có thể chỉnh `WEB_CONCURRENCY`, `GUNICORN_THREADS`, `GUNICORN_TIMEOUT`. Không dùng Django `runserver` trên hosting. Service Python không sử dụng Dockerfile.
 
+Profile SQL Server giữ mỗi kết nối Django tối đa 600 giây và kiểm tra kết nối trước khi tái sử dụng. Với mặc định 2 worker × 2 thread, service thường giữ tối đa 4 kết nối web; tính lại giới hạn database khi tăng concurrency.
+
 Auto-Deploy phải theo nhánh `master`; nếu tắt thì dùng **Manual Deploy → Deploy latest commit** sau khi push. Đối chiếu commit trong log Render và đợi service Live trước khi kết luận deploy thành công. `render.yaml` mô tả cùng cấu hình cho Blueprint, không tự thay đổi một service đã tạo thủ công: cập nhật service hiện tại trong Dashboard, không tạo service trùng tên.
 
 Nguồn: [Render Django](https://render.com/docs/deploy-django), [Auto-Deploy](https://render.com/docs/deploys), [Python version](https://render.com/docs/python-version).

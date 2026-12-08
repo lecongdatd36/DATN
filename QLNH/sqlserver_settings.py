@@ -22,7 +22,7 @@ DATABASES = {
         "PORT": os.environ.get("SQLSERVER_PORT", "1433"),
         "USER": _user,
         "PASSWORD": _password,
-        "CONN_MAX_AGE": 0,
+        "CONN_MAX_AGE": 600,
         "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {
             "python_driver": "mssql_python",
