@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.views.generic import FormView, TemplateView
 
 from core.forms import add_service_errors
+from core.pdf import PDFExportMixin
 from apps.menu.models import Dish
 from .forms import (
     IngredientForm, InventoryFilterForm, InventoryTransactionForm, PurchaseReceiptForm,
@@ -38,7 +39,8 @@ class InventoryPermissionMixin(AccessMixin):
         return super().dispatch(request, *args, **kwargs)
 
 
-class InventoryWorkspaceView(InventoryPermissionMixin, TemplateView):
+class InventoryWorkspaceView(InventoryPermissionMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.inventory.pdf_exports.inventory_report"
     template_name = "staff/inventory/index.html"
 
     def get_context_data(self, **kwargs):
@@ -117,7 +119,8 @@ class InventoryWorkspaceView(InventoryPermissionMixin, TemplateView):
         return self.render_to_response(context)
 
 
-class DailyIngredientUsageView(InventoryPermissionMixin, TemplateView):
+class DailyIngredientUsageView(InventoryPermissionMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.inventory.pdf_exports.usage_report"
     template_name = "staff/inventory/daily_usage.html"
 
     def get_context_data(self, **kwargs):
@@ -176,12 +179,14 @@ class SupplierFormView(InventoryCatalogFormView):
     entity_label = "nhà cung cấp"
 
 
-class PurchaseReceiptListView(InventoryPermissionMixin, TemplateView):
+class PurchaseReceiptListView(InventoryPermissionMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.inventory.pdf_exports.purchases_report"
     template_name = "staff/inventory/purchase_list.html"
 
     def get_context_data(self, **kwargs):
+        receipts = PurchaseReceipt.objects.select_related("supplier", "created_by", "confirmed_by").prefetch_related("lines")
         return super().get_context_data(
-            receipts=PurchaseReceipt.objects.select_related("supplier", "created_by", "confirmed_by").prefetch_related("lines")[:50],
+            receipts=receipts if self.request.GET.get("export") == "pdf" else receipts[:50],
             form=kwargs.get("form") or PurchaseReceiptForm(),
             can_manage=has_inventory_permission(self.request.user, "manage_inventory"),
             **kwargs,
@@ -204,7 +209,8 @@ class PurchaseReceiptListView(InventoryPermissionMixin, TemplateView):
         return self.render_to_response(self.get_context_data(form=form))
 
 
-class PurchaseReceiptDetailView(InventoryPermissionMixin, TemplateView):
+class PurchaseReceiptDetailView(InventoryPermissionMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.inventory.pdf_exports.purchase_report"
     template_name = "staff/inventory/purchase_detail.html"
 
     def dispatch(self, request, *args, **kwargs):
@@ -251,12 +257,14 @@ class PurchaseReceiptDetailView(InventoryPermissionMixin, TemplateView):
         return redirect("inventory:purchase_detail", pk=self.receipt.pk)
 
 
-class StocktakeListView(InventoryPermissionMixin, TemplateView):
+class StocktakeListView(InventoryPermissionMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.inventory.pdf_exports.stocktakes_report"
     template_name = "staff/inventory/stocktake_list.html"
 
     def get_context_data(self, **kwargs):
+        stocktakes = Stocktake.objects.select_related("created_by", "posted_by").prefetch_related("lines")
         return super().get_context_data(
-            stocktakes=Stocktake.objects.select_related("created_by", "posted_by").prefetch_related("lines")[:50],
+            stocktakes=stocktakes if self.request.GET.get("export") == "pdf" else stocktakes[:50],
             can_manage=has_inventory_permission(self.request.user, "manage_inventory"), **kwargs,
         )
 
@@ -269,7 +277,8 @@ class StocktakeListView(InventoryPermissionMixin, TemplateView):
         return redirect("inventory:stocktake_detail", pk=stocktake.pk)
 
 
-class StocktakeDetailView(InventoryPermissionMixin, TemplateView):
+class StocktakeDetailView(InventoryPermissionMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.inventory.pdf_exports.stocktake_report"
     template_name = "staff/inventory/stocktake_detail.html"
 
     def dispatch(self, request, *args, **kwargs):
@@ -297,13 +306,15 @@ class StocktakeDetailView(InventoryPermissionMixin, TemplateView):
         return redirect("inventory:stocktake_detail", pk=self.stocktake.pk)
 
 
-class WasteRecordView(InventoryPermissionMixin, TemplateView):
+class WasteRecordView(InventoryPermissionMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.inventory.pdf_exports.waste_report"
     template_name = "staff/inventory/waste.html"
 
     def get_context_data(self, **kwargs):
+        records = WasteRecord.objects.select_related("ingredient", "recorded_by")
         return super().get_context_data(
             form=kwargs.get("form") or WasteRecordForm(),
-            records=WasteRecord.objects.select_related("ingredient", "recorded_by")[:50],
+            records=records if self.request.GET.get("export") == "pdf" else records[:50],
             can_manage=has_inventory_permission(self.request.user, "manage_inventory"), **kwargs,
         )
 
@@ -323,7 +334,8 @@ class WasteRecordView(InventoryPermissionMixin, TemplateView):
         return self.render_to_response(self.get_context_data(form=form))
 
 
-class RecipeView(InventoryPermissionMixin, TemplateView):
+class RecipeView(InventoryPermissionMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.inventory.pdf_exports.recipe_report"
     permission = "view_ingredient"
     template_name = "staff/inventory/recipe.html"
 

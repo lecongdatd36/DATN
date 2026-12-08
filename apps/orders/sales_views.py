@@ -25,6 +25,7 @@ from apps.menu.models import Category, Dish
 from apps.seating.models import Area, DiningTable
 from core.http import conditional_json_response
 from core.permissions import can_manage_accounts
+from core.pdf import PDFExportMixin
 from .forms import PromotionCodeForm
 from .models import (
     Invoice, OnlinePayment, Order, OrderItem, PaymentRequest, PromotionCode, ZaloPayTransaction,
@@ -332,7 +333,8 @@ class CustomerLookupView(SalesAccessMixin, View):
         })
 
 
-class EstimatePrintView(SalesAccessMixin, TemplateView):
+class EstimatePrintView(SalesAccessMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.orders.pdf_exports.bill_report"
     template_name = "staff/sales/print_bill.html"
 
     def get_context_data(self, **kwargs):
@@ -347,7 +349,8 @@ class EstimatePrintView(SalesAccessMixin, TemplateView):
         return context
 
 
-class InvoicePrintView(SalesAccessMixin, TemplateView):
+class InvoicePrintView(SalesAccessMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.orders.pdf_exports.bill_report"
     permission = "collect_payment"
     template_name = "staff/sales/print_bill.html"
 

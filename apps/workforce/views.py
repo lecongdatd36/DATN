@@ -21,6 +21,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 
 from core.forms import add_service_errors, filter_query_string
 from core.permissions import can_manage_accounts
+from core.pdf import render_report
 from apps.employees.models import EmployeeProfile
 from . import services
 from .face import readiness
@@ -44,7 +45,12 @@ def filtered_schedules(request, *, personal=False, monthly=False):
     today = timezone.localdate()
     start = today.replace(day=1) if monthly else today-timedelta(days=today.weekday())
     end = (start.replace(day=28)+timedelta(days=4)).replace(day=1)-timedelta(days=1) if monthly else start+timedelta(days=6)
-    form = RangeForm(request.GET or {"start": start, "end": end})
+    params = request.GET.copy()
+    params.pop("export", None)
+    params.pop("page", None)
+    if personal:
+        params.pop("employee", None)
+    form = RangeForm(params or {"start": start, "end": end})
     rows = WorkSchedule.objects.select_related("employee__user", "shift", "attendance").all()
     if personal:
         rows = rows.filter(employee__user=request.user).exclude(status=WorkSchedule.Status.DRAFT)
@@ -74,7 +80,7 @@ def schedules(request):
             week = day-timedelta(days=day.weekday())
             return redirect(f"{reverse('workforce:schedules')}?start={week}&end={week+timedelta(days=6)}")
     filters, rows = filtered_schedules(request)
-    return render(request, "workforce/schedules.html", {"form": form, "filters": filters, "page_obj": Paginator(rows, 50).get_page(request.GET.get("page")), "query_string": filter_query_string(request.GET)})
+    return render_report(request, "workforce/schedules.html", {"form": form, "filters": filters, "page_obj": Paginator(rows, 50).get_page(request.GET.get("page")), "query_string": filter_query_string(request.GET)}, "apps.workforce.pdf_exports.schedules_report")
 
 
 @management
@@ -112,7 +118,7 @@ def mine(request):
     filters, rows = filtered_schedules(request, personal=True)
     # Do not enumerate other employees in a personal filter widget.
     filters.fields.pop("employee")
-    return render(request, "workforce/mine.html", {"filters": filters, "rows": rows})
+    return render_report(request, "workforce/mine.html", {"filters": filters, "rows": rows}, "apps.workforce.pdf_exports.schedules_report")
 
 
 @management
@@ -143,7 +149,7 @@ def timesheet(request):
             safe = lambda value: "'"+value if value.lstrip().startswith(("=", "+", "-", "@")) else value
             writer.writerow((safe(item["employee"].employee_code), safe(item["employee"].full_name), item["shifts"], item["approved"], item["minutes"], item["late"], item["early"], item["absent"]))
         return response
-    return render(request, "workforce/timesheet.html", {"filters": filters, "summary": summary.values(), "page_obj": Paginator(rows, 50).get_page(request.GET.get("page")), "query_string": filter_query_string(request.GET)})
+    return render_report(request, "workforce/timesheet.html", {"filters": filters, "summary": summary.values(), "page_obj": Paginator(rows, 50).get_page(request.GET.get("page")), "query_string": filter_query_string(request.GET)}, "apps.workforce.pdf_exports.timesheet_report")
 
 
 @management
@@ -160,8 +166,9 @@ def attendance_detail(request, pk):
         else:
             messages.success(request, "Đã cập nhật bảng công.")
             return redirect("workforce:attendance", pk=pk)
-    return render(request, "workforce/attendance.html", {"schedule": schedule, "attendance": attendance, "form": form,
-        "logs": AttendanceLog.objects.filter(schedule=schedule).select_related("actor", "device")[:50]})
+    logs = AttendanceLog.objects.filter(schedule=schedule).select_related("actor", "device")
+    return render_report(request, "workforce/attendance.html", {"schedule": schedule, "attendance": attendance, "form": form,
+        "logs": logs if request.GET.get("export") == "pdf" else logs[:50]}, "apps.workforce.pdf_exports.attendance_report")
 
 
 @management

@@ -17,6 +17,7 @@ from django.views.generic import DetailView, FormView, ListView, TemplateView, U
 
 from core.mixins import ManagerRequiredMixin
 from core.forms import add_service_errors, filter_query_string
+from core.pdf import PDFExportMixin
 
 from .forms import (
     AccountCreateForm,
@@ -75,7 +76,8 @@ class LogoutView(auth_views.LogoutView):
 
 
 @method_decorator(never_cache, name="dispatch")
-class WorkspaceView(LoginRequiredMixin, TemplateView):
+class WorkspaceView(LoginRequiredMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.reports.pdf_exports.dashboard_report"
     template_name = "accounts/workspace.html"
 
     def get_context_data(self, **kwargs):

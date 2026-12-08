@@ -1,6 +1,7 @@
 {% extends 'orders/finance/layout.html' %}{% load menu_money %}
 {% block finance_title %}Ca thu ngân{% endblock %}
 {% block finance_content %}
+<p>{% include 'includes/pdf_export.html' %}</p>
 <p class="text-secondary">Mở ca trước khi thu tiền để các phiếu thu mới được gắn vào ca. Tiền cọc đã khấu trừ không được cộng vào tiền mặt bàn giao.</p>
 {% if active_shift %}<div class="alert alert-info">Bạn đang có ca mở. <a href="{% url 'orders:cash_shift_detail' active_shift.pk %}">Xem và chốt ca</a>.</div>{% else %}<div class="project-card p-3 mb-4"><h2 class="h5">Mở ca mới</h2><form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">Mở ca thu ngân</button></form></div>{% endif %}
 {% if unassigned_receipts %}<p class="small text-secondary">Có {{ unassigned_receipts }} phiếu thu của bạn chưa gắn ca (gồm dữ liệu trước khi sử dụng ca). Các khoản này không được tự cộng vào ca mới.</p>{% endif %}

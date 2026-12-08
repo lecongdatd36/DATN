@@ -1,5 +1,6 @@
 {% load static menu_money %}
 <section class="cq-dashboard" aria-label="Tổng quan nhà hàng">
+<div class="d-flex justify-content-end mb-3">{% include 'includes/pdf_export.html' %}</div>
 <header class="cqd-hero"><div><span class="cqd-eyebrow">CƠM QUÊ · KHÔNG GIAN QUẢN LÝ</span><h1>Xin chào, {{ user.employee_profile.full_name|default:user.get_full_name|default:user.username }}.</h1><p>Cùng chăm chút một ngày vận hành thật tốt.</p></div><div class="cqd-hero-bottom"><p>“Một bữa ăn ngon bắt đầu từ sự chu đáo.”<small>Vị nhà · Tình quê</small></p><nav aria-label="Thao tác nhanh">{% if access.can_manage_bookings %}<a href="{% url 'bookings:create' %}">Đặt bàn nhanh ↗</a>{% endif %}{% if access.can_view_orders %}<a href="{% url 'sales:workspace' %}" data-device-sales-link data-mobile-href="{% url 'sales:mobile' %}">Tạo đơn hàng ↗</a>{% endif %}{% if access.can_view_inventory %}<a href="{% url 'inventory:workspace' %}">Quản lý kho ↗</a>{% endif %}<a href="{% url 'reports:dashboard' %}">Xem báo cáo ↗</a></nav></div><span class="cqd-date">{{ dashboard.today|date:'l, d/m/Y' }}</span></header>
 <div class="cqd-stats">
 <article><span class="cqd-stat-icon"><svg class="app-icon"><use href="#icon-wallet"/></svg></span><div><p>Doanh thu hôm nay</p><strong>{{ dashboard.revenue|dong }} <small>đ</small></strong><small>Hóa đơn đã thanh toán</small></div></article>

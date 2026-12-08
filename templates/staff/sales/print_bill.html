@@ -34,6 +34,6 @@
 
     <footer><p>{% if document_type == 'invoice' %}Cảm ơn quý khách và hẹn gặp lại!{% else %}Vui lòng kiểm tra món trước khi thanh toán.{% endif %}</p><small>{{ order.order_code }} · In lúc {% now 'H:i d/m/Y' %}</small></footer>
   </main>
-  <div class="print-actions"><button type="button" onclick="window.print()">In phiếu</button><button type="button" onclick="window.close()">Đóng</button></div>
+  <div class="print-actions"><a href="{% querystring export='pdf' %}">Tải PDF</a><button type="button" onclick="window.print()">In phiếu</button><button type="button" onclick="window.close()">Đóng</button></div>
 </body>
 </html>

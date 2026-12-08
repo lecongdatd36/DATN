@@ -14,6 +14,7 @@
     </div>
 
     {% if order_forecast.ready %}
+        <p><a class="btn btn-sm btn-outline-primary" href="{% url 'reports:order_forecast' %}?export=pdf">Xuất dự báo PDF</a></p>
         <p class="small text-secondary">
             Dữ liệu học đến {{ order_forecast.trained_until|date:"d/m/Y" }}.
             Kỳ dự báo:

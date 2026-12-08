@@ -5,3 +5,4 @@
   <a class="{% if 'stocktake' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'inventory:stocktake_list' %}"><span>04</span>Kiểm kê</a>
   <a class="{% if request.resolver_match.url_name == 'waste' %}active{% endif %}" href="{% url 'inventory:waste' %}"><span>05</span>Hao hụt</a>
 </nav>
+<p class="mb-3">{% include 'includes/pdf_export.html' %}</p>

@@ -8,10 +8,12 @@ from django.views.decorators.cache import never_cache
 from django.views import View
 from django.views.generic import TemplateView
 
+from core.pdf import PDFExportMixin
+
 from .forms import ReportFilterForm
 from .forecast import get_order_forecast
 from .permissions import has_report_permission
-from .selectors import paid_invoices_for_export, report_data
+from .selectors import REVENUE_LEDGER_HEADERS, revenue_ledger_rows, report_data
 
 
 class ReportPermissionMixin(AccessMixin):
@@ -22,7 +24,8 @@ class ReportPermissionMixin(AccessMixin):
 
 
 @method_decorator(never_cache, name="dispatch")
-class AIQualityView(ReportPermissionMixin, TemplateView):
+class AIQualityView(ReportPermissionMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.reports.pdf_exports.quality_report"
     template_name = "reports/ai_quality.html"
 
     def get_context_data(self, **kwargs):
@@ -47,6 +50,10 @@ class AIQualityView(ReportPermissionMixin, TemplateView):
 @method_decorator(never_cache, name="dispatch")
 class AITransactionsExportView(ReportPermissionMixin, View):
     def get(self, request):
+        if request.GET.get("export") == "pdf":
+            from core.pdf import pdf_response
+            from .pdf_exports import transactions_report
+            return pdf_response(request, transactions_report({}, request))
         from apps.orders.ai_export import transaction_rows
         from ai_tools.schema import TRANSACTION_FIELDS
         response = HttpResponse(content_type="text/csv; charset=utf-8")
@@ -68,13 +75,14 @@ def _period_bounds(date_from, date_to):
 
 
 def _filter_form(request):
-    if request.GET:
+    if any(key != "export" for key in request.GET):
         return ReportFilterForm(request.GET)
     date_from, date_to = ReportFilterForm.default_period()
     return ReportFilterForm(initial={"date_from": date_from, "date_to": date_to})
 
 
-class ReportDashboardView(ReportPermissionMixin, TemplateView):
+class ReportDashboardView(ReportPermissionMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.reports.pdf_exports.operational_report"
     template_name = "reports/dashboard.html"
 
     def get_context_data(self, **kwargs):
@@ -82,7 +90,7 @@ class ReportDashboardView(ReportPermissionMixin, TemplateView):
         form = _filter_form(self.request)
         context["filter_form"] = form
         context["order_forecast"] = get_order_forecast()
-        if self.request.GET:
+        if form.is_bound:
             if not form.is_valid():
                 return context
             date_from = form.cleaned_data["date_from"]
@@ -96,7 +104,8 @@ class ReportDashboardView(ReportPermissionMixin, TemplateView):
 
 
 @method_decorator(never_cache, name='dispatch')
-class OrderForecastView(ReportPermissionMixin, TemplateView):
+class OrderForecastView(ReportPermissionMixin, PDFExportMixin, TemplateView):
+    pdf_builder = "apps.reports.pdf_exports.forecast_report"
     template_name = 'reports/order_forecast.html'
 
     def get_context_data(self, **kwargs):
@@ -124,35 +133,6 @@ class RevenueExportView(ReportPermissionMixin, View):
         response["Content-Disposition"] = f'attachment; filename="doanh-thu-{date_from:%Y%m%d}-{date_to:%Y%m%d}.csv"'
         response.write("\ufeff")
         writer = csv.writer(response)
-        writer.writerow(["Mã hóa đơn", "Mã thanh toán chung", "Mã đơn", "Bàn", "Khu vực", "Khách hàng", "Thời gian ghi nhận", "Doanh thu", "Giá vốn", "Lãi gộp", "Phương thức thanh toán", "Loại bút toán"])
-        for invoice in paid_invoices_for_export(start_at, end_at):
-            booking = invoice.order.booking
-            table = invoice.order.table or (booking.table if booking else None)
-            methods = ", ".join(dict.fromkeys(payment.get_method_display() for payment in invoice.payments.all()))
-            batch_codes = ", ".join(dict.fromkeys(payment.batch.batch_code for payment in invoice.payments.all() if payment.batch_id))
-            cost = sum((item.total_cost for item in invoice.order.items.all() if item.status != "CANCELLED"), 0)
-            writer.writerow([
-                invoice.invoice_code,
-                batch_codes,
-                invoice.order.order_code,
-                table.code if table else "",
-                table.area.name if table else "",
-                invoice.customer.full_name if invoice.customer_id else (booking.customer_name if booking else "Khách vãng lai"),
-                timezone.localtime(invoice.closed_at).strftime("%d/%m/%Y %H:%M"),
-                invoice.total,
-                cost,
-                invoice.total - cost,
-                methods or invoice.payment_method,
-                "HOA_DON",
-            ])
-        from apps.orders.models import InvoiceRefund
-        refunds = InvoiceRefund.objects.filter(status="COMPLETED", invoice__status="PAID",
-            completed_at__gte=start_at, completed_at__lt=end_at).select_related("invoice__order__table__area", "invoice__customer")
-        for refund in refunds.order_by("completed_at", "pk"):
-            invoice = refund.invoice
-            table = invoice.order.table
-            writer.writerow([invoice.invoice_code, "", invoice.order.order_code, table.code if table else "",
-                table.area.name if table else "", invoice.customer.full_name if invoice.customer_id else "Khách vãng lai",
-                timezone.localtime(refund.completed_at).strftime("%d/%m/%Y %H:%M"), -refund.amount, 0, -refund.amount,
-                refund.get_method_display(), f"HOAN_TIEN HT{refund.pk:06d}"])
+        writer.writerow(REVENUE_LEDGER_HEADERS)
+        writer.writerows(revenue_ledger_rows(start_at, end_at))
         return response

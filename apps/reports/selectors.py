@@ -178,3 +178,33 @@ def paid_invoices_for_export(start_at, end_at):
         .prefetch_related(Prefetch("payments", queryset=Payment.objects.select_related("batch")), "order__items")
         .order_by("closed_at", "pk")
     )
+
+
+REVENUE_LEDGER_HEADERS = ["Mã hóa đơn", "Mã thanh toán chung", "Mã đơn", "Bàn", "Khu vực", "Khách hàng", "Thời gian ghi nhận", "Doanh thu", "Giá vốn", "Lãi gộp", "Phương thức thanh toán", "Loại bút toán"]
+
+
+def revenue_ledger_rows(start_at, end_at):
+    """Same accounting rows for CSV and PDF, including refunds of older invoices."""
+    for invoice in paid_invoices_for_export(start_at, end_at):
+        booking = invoice.order.booking
+        table = invoice.order.table or (booking.table if booking else None)
+        payments = list(invoice.payments.all())
+        methods = ", ".join(dict.fromkeys(payment.get_method_display() for payment in payments))
+        batch_codes = ", ".join(dict.fromkeys(payment.batch.batch_code for payment in payments if payment.batch_id))
+        cost = sum((item.total_cost for item in invoice.order.items.all() if item.status != "CANCELLED"), 0)
+        yield [invoice.invoice_code, batch_codes, invoice.order.order_code,
+               table.code if table else "", table.area.name if table else "",
+               invoice.customer.full_name if invoice.customer_id else (booking.customer_name if booking else "Khách vãng lai"),
+               timezone.localtime(invoice.closed_at).strftime("%d/%m/%Y %H:%M"),
+               invoice.total, cost, invoice.total - cost, methods or invoice.payment_method, "HOA_DON"]
+    refunds = InvoiceRefund.objects.filter(status="COMPLETED", invoice__status="PAID",
+        completed_at__gte=start_at, completed_at__lt=end_at).select_related(
+            "invoice__order__table__area", "invoice__order__booking__table__area", "invoice__customer")
+    for refund in refunds.order_by("completed_at", "pk"):
+        invoice = refund.invoice
+        booking = invoice.order.booking
+        table = invoice.order.table or (booking.table if booking else None)
+        yield [invoice.invoice_code, "", invoice.order.order_code, table.code if table else "",
+               table.area.name if table else "", invoice.customer.full_name if invoice.customer_id else "Khách vãng lai",
+               timezone.localtime(refund.completed_at).strftime("%d/%m/%Y %H:%M"),
+               -refund.amount, 0, -refund.amount, refund.get_method_display(), f"HOAN_TIEN HT{refund.pk:06d}"]

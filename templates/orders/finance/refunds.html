@@ -1,6 +1,7 @@
 {% extends 'orders/finance/layout.html' %}{% load menu_money %}
 {% block finance_title %}Hoàn tiền hóa đơn{% endblock %}
 {% block finance_content %}
+<p>{% include 'includes/pdf_export.html' %}</p>
 <p>Phiếu thu gốc được giữ nguyên. Chỉ khoản đã xác nhận hoàn thực tế mới được ghi giảm dòng tiền và doanh thu liên quan. Hoàn tiền không tự hoàn nguyên liệu đã chế biến.</p>
 <form class="d-flex gap-2 mb-3" method="get"><label class="visually-hidden" for="refund-search">Tìm hóa đơn</label><input class="form-control" id="refund-search" name="q" value="{{ query }}" placeholder="Mã hóa đơn / đơn hàng"><button class="btn btn-outline-primary">Tìm</button></form>
 <div class="project-card p-3 mb-4"><h2 class="h5">Lập yêu cầu hoàn tiền</h2><p class="small text-secondary">Danh sách chọn gồm tối đa 100 phiếu thu gần nhất phù hợp tìm kiếm. Có thể hoàn khoản khấu trừ cọc của hóa đơn tại đây; không lập thêm hoàn cọc cho cùng khoản đã dùng.</p><form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">Gửi yêu cầu duyệt</button></form></div>

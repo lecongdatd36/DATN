@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from core.permissions import can_manage_accounts
+from core.pdf import render_report
 from . import finance_services as services
 from .models import CashShift, FinanceLog, InvoiceRefund, Payment, ZaloPayTransaction
 from .permissions import has_order_permission
@@ -79,8 +80,8 @@ def shifts(request):
         rows = rows.filter(cashier=request.user)
     active = CashShift.objects.filter(cashier=request.user, status="OPEN").first()
     unassigned = Payment.objects.filter(performed_by=request.user, cash_shift__isnull=True).exclude(method="DEPOSIT").count()
-    return render(request, "orders/finance/shifts.html", {"shifts": rows[:50], "form": form, "active_shift": active,
-        "unassigned_receipts": unassigned, "finance_manager": manager})
+    return render_report(request, "orders/finance/shifts.html", {"shifts": rows if request.GET.get("export") == "pdf" else rows[:50], "form": form, "active_shift": active,
+        "unassigned_receipts": unassigned, "finance_manager": manager}, "apps.orders.pdf_exports.shifts_report")
 
 
 @login_required
@@ -108,9 +109,10 @@ def shift_detail(request, pk):
     totals = row.totals_snapshot if row.status != "OPEN" else services.shift_totals(row)
     labels = dict(Payment.Method.choices)
     methods = sorted(set(totals.get("receipts", {})) | set(totals.get("refunds", {})))
-    return render(request, "orders/finance/shift_detail.html", {"shift": row, "form": form, "totals": totals,
+    logs = row.logs.select_related("actor")
+    return render_report(request, "orders/finance/shift_detail.html", {"shift": row, "form": form, "totals": totals,
         "method_totals": [{"label": labels.get(key, key), "received": totals.get("receipts", {}).get(key, "0"), "refunded": totals.get("refunds", {}).get(key, "0")} for key in methods],
-        "finance_manager": manager, "logs": row.logs.select_related("actor")[:30]})
+        "finance_manager": manager, "logs": logs if request.GET.get("export") == "pdf" else logs[:30]}, "apps.orders.pdf_exports.shift_report")
 
 
 @login_required
@@ -141,8 +143,8 @@ def refunds(request):
     rows = InvoiceRefund.objects.select_related("invoice", "payment", "requested_by", "reviewed_by", "completed_by")
     if query:
         rows = rows.filter(invoice__invoice_code__icontains=query)
-    return render(request, "orders/finance/refunds.html", {"form": form, "refunds": rows[:50], "query": query,
-        "finance_manager": can_manage_accounts(request.user)})
+    return render_report(request, "orders/finance/refunds.html", {"form": form, "refunds": rows if request.GET.get("export") == "pdf" else rows[:50], "query": query,
+        "finance_manager": can_manage_accounts(request.user)}, "apps.orders.pdf_exports.refunds_report")
 
 
 @login_required
@@ -182,5 +184,6 @@ def reconciliation(request):
             messages.success(request, "Đã ghi nhận kết quả đối soát.")
         return redirect("orders:reconciliation")
     rows = ZaloPayTransaction.objects.filter(order_payment__isnull=False).filter(Q(status="REVIEW") | Q(reconciliation__isnull=False)).select_related("order_payment__order", "reconciliation__resolved_by")
-    return render(request, "orders/finance/reconciliation.html", {"transactions": rows.order_by("-paid_at", "-pk")[:100],
-        "finance_manager": True})
+    rows = rows.order_by("-paid_at", "-pk")
+    return render_report(request, "orders/finance/reconciliation.html", {"transactions": rows if request.GET.get("export") == "pdf" else rows[:100],
+        "finance_manager": True}, "apps.orders.pdf_exports.reconciliation_report")

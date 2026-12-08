@@ -12,6 +12,7 @@ from django.views.decorators.cache import never_cache
 from django.views.generic import DetailView, FormView, ListView
 
 from core.forms import add_service_errors, filter_query_string
+from core.pdf import PDFExportMixin
 from apps.bookings.models import Booking
 from apps.menu.models import Dish
 from .forms import OpenOrderForm, WalkInForm, AddItemForm, BulkAddItemsForm, ItemEditForm, RevisionForm, ReasonForm, PaymentForm, SplitOrderForm, TablePaymentForm, OrderFilterForm, KitchenFilterForm
@@ -44,7 +45,8 @@ class OrderListView(OrderPermissionMixin, ListView):
         return super().get_context_data(filter_form=self.filter_form, query_string=filter_query_string(self.request.GET), **kwargs)
 
 
-class InvoiceListView(OrderPermissionMixin, ListView):
+class InvoiceListView(OrderPermissionMixin, PDFExportMixin, ListView):
+    pdf_builder = "apps.orders.pdf_exports.invoices_report"
     order_permission = "view_invoice"
     template_name = "orders/invoice_list.html"
     context_object_name = "invoices"

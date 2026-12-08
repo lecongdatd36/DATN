@@ -10,7 +10,7 @@
             <h1 class="h2">Báo cáo nhà hàng</h1>
             <p class="text-secondary mb-0">Theo dõi doanh thu, dòng tiền, món bán chạy, bàn và tình hình phục vụ.</p>
         </div>
-        {% if report_ready %}<a class="btn btn-outline-primary" href="{% url 'reports:export_revenue' %}?date_from={{ date_from|date:'Y-m-d' }}&amp;date_to={{ date_to|date:'Y-m-d' }}"><svg class="app-icon me-1" aria-hidden="true"><use href="#icon-download"></use></svg> Xuất CSV</a>{% endif %}
+        {% if report_ready %}<div class="d-flex flex-wrap gap-2">{% include 'includes/pdf_export.html' %}<a class="btn btn-outline-primary" href="{% url 'reports:export_revenue' %}?date_from={{ date_from|date:'Y-m-d' }}&amp;date_to={{ date_to|date:'Y-m-d' }}"><svg class="app-icon me-1" aria-hidden="true"><use href="#icon-download"></use></svg> Xuất CSV</a></div>{% endif %}
     </div>
     <p class="mb-4"><a class="btn btn-outline-primary" href="{% url 'reports:order_forecast' %}">Mở trang dự báo số đơn riêng ↗</a></p>
     <p><a href="{% url 'reports:ai_quality' %}">Xem chất lượng gợi ý món và dữ liệu huấn luyện</a></p>
