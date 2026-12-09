@@ -663,8 +663,11 @@ class IntegratedRestaurantFlowTests(TestCase):
         self.assertEqual(invoice.payments.get().transaction_code, "VCB-TEST-001")
         printed = self.client.get(reverse("sales:invoice_print", args=[invoice.pk]))
         self.assertContains(printed, "HÓA ĐƠN THANH TOÁN")
+        self.assertContains(printed, "CƠM QUÊ")
         self.assertContains(printed, "Chuyển khoản")
         self.assertContains(printed, "95.000")
+        self.assertContains(printed, "In phiếu")
+        self.assertContains(printed, "Đóng")
 
     def test_legacy_batch_service_uses_safe_direct_order_payment(self):
         order = services.open_table(actor=self.users["WAITER"], table_id=self.table.pk, guest_count=1)

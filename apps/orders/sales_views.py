@@ -345,7 +345,12 @@ class EstimatePrintView(SalesAccessMixin, PDFExportMixin, TemplateView):
         )
         if order.status in (Order.Status.COMPLETED, Order.Status.CANCELLED):
             raise PermissionDenied("Đơn đã kết thúc, không thể in phiếu tạm tính.")
-        context.update(order=order, preview=services.payment_preview(order), document_type="estimate")
+        context.update(
+            order=order,
+            preview=services.payment_preview(order),
+            document_type="estimate",
+            restaurant_name=settings.RESTAURANT_PUBLIC_INFO["name"],
+        )
         return context
 
 
@@ -360,7 +365,12 @@ class InvoicePrintView(SalesAccessMixin, PDFExportMixin, TemplateView):
             Invoice.objects.select_related("order__table__area", "customer__membership_tier").prefetch_related("order__items", "payments"),
             pk=self.kwargs["invoice_id"], status=Invoice.Status.PAID,
         )
-        context.update(order=invoice.order, invoice=invoice, document_type="invoice")
+        context.update(
+            order=invoice.order,
+            invoice=invoice,
+            document_type="invoice",
+            restaurant_name=settings.RESTAURANT_PUBLIC_INFO["name"],
+        )
         return context
 
 
