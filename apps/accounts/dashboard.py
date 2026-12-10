@@ -19,30 +19,38 @@ def dashboard_data(user, days=7):
     month = start-timedelta(days=29)
     result = {"days": days, "today": today, "now": now}
     invoices = Invoice.objects.filter(status=Invoice.Status.PAID)
-    result['revenue'] = invoices.filter(closed_at__gte=start, closed_at__lt=end).aggregate(total=Sum('total'))['total'] or 0
     refunds = InvoiceRefund.objects.filter(status='COMPLETED', invoice__status='PAID')
-    result['revenue'] -= refunds.filter(completed_at__gte=start, completed_at__lt=end).aggregate(total=Sum('amount'))['total'] or 0
     revenue_rows = {row['day']:row['total'] for row in invoices.filter(closed_at__gte=since, closed_at__lt=end)
         .annotate(day=TruncDate('closed_at')).values('day').annotate(total=Sum('total'))}
     for row in refunds.filter(completed_at__gte=since, completed_at__lt=end).annotate(day=TruncDate('completed_at')).values('day').annotate(total=Sum('amount')):
         revenue_rows[row['day']] = revenue_rows.get(row['day'], 0) - row['total']
+    result['revenue'] = revenue_rows.get(today, 0)
     can_orders = user.has_perm('orders.view_order')
     orders = Order.objects.filter(created_at__gte=start, created_at__lt=end)
-    result['order_count'] = orders.count() if can_orders else None
-    order_rows = {row['day']:row['total'] for row in Order.objects.filter(created_at__gte=since, created_at__lt=end)
-        .annotate(day=TruncDate('created_at')).values('day').annotate(total=Count('pk'))} if can_orders else {}
+    order_rows, today_statuses = {}, {}
+    if can_orders:
+        # One database round trip supplies both the chart and today's status cards.
+        daily_statuses = Order.objects.filter(created_at__gte=since, created_at__lt=end).order_by().annotate(
+            day=TruncDate('created_at'),
+        ).values('day', 'status').annotate(total=Count('pk'))
+        for row in daily_statuses:
+            order_rows[row['day']] = order_rows.get(row['day'], 0) + row['total']
+            if row['day'] == today:
+                today_statuses[row['status']] = row['total']
+    result['order_count'] = sum(today_statuses.values()) if can_orders else None
     result['chart'] = {'labels':[], 'revenue':[], 'orders':[], 'show_orders':can_orders}
     for offset in range(days):
         day = today-timedelta(days=days-1-offset)
         result['chart']['labels'].append(day.strftime('%d/%m'))
         result['chart']['revenue'].append(int(revenue_rows.get(day, 0)))
         result['chart']['orders'].append(order_rows.get(day, 0))
-    result['distribution'] = [{'label':str(label),'count':orders.filter(status=status).count()} for status,label in Order.Status.choices] if can_orders else []
+    result['distribution'] = [{'label':str(label),'count':today_statuses.get(status, 0)} for status,label in Order.Status.choices] if can_orders else []
     result['recent_orders'] = orders.select_related('customer','table','booking__table').order_by('-created_at','-pk')[:5] if can_orders else []
     if user.has_perm('seating.view_diningtable'):
         tables = DiningTable.objects.filter(is_active=True, area__is_active=True)
-        result['table_count'] = tables.count()
-        result['occupied_count'] = tables.filter(status='OCCUPIED').count()
+        table_counts = tables.aggregate(total=Count('pk'), occupied=Count('pk', filter=Q(status=DiningTable.Status.OCCUPIED)))
+        result['table_count'] = table_counts['total']
+        result['occupied_count'] = table_counts['occupied']
     if user.has_perm('bookings.view_booking'):
         bookings = Booking.objects.filter(starts_at__gte=start, starts_at__lt=end, is_walk_in=False).exclude(status__in=['CANCELLED','NO_SHOW'])
         result['booking_count'] = bookings.count()

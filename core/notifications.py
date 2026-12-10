@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from django.db.models import F
+from django.db.models import Count, F
 from django.urls import reverse
 from django.utils import timezone
 
@@ -28,6 +28,14 @@ def notification_snapshot(access, *, mobile=False):
     entries = []
     now = timezone.now()
     active = (Order.Status.OPEN, Order.Status.IN_PROGRESS)
+    item_statuses = []
+    if access['can_view_orders'] and access['can_manage_orders']:
+        item_statuses.append(OrderItem.Status.READY)
+    if access['can_work_kitchen']:
+        item_statuses.append(OrderItem.Status.PENDING)
+    item_counts = dict(OrderItem.objects.filter(
+        order__status__in=active, status__in=item_statuses,
+    ).order_by().values('status').annotate(total=Count('pk')).values_list('status', 'total')) if item_statuses else {}
 
     def add(key, group, label, count, url):
         if mobile:
@@ -52,9 +60,7 @@ def notification_snapshot(access, *, mobile=False):
         add("service", "sales", "Yêu cầu phục vụ", QRServiceRequest.objects.filter(
             status=QRServiceRequest.Status.WAITING, order__status__in=active,
         ).count(), tasks_url + "#m-requests")
-        add("ready", "sales", "Món chờ mang ra", OrderItem.objects.filter(
-            status=OrderItem.Status.READY, order__status__in=active,
-        ).count(), tasks_url + "#m-ready")
+        add("ready", "sales", "Món chờ mang ra", item_counts.get(OrderItem.Status.READY, 0), tasks_url + "#m-ready")
     counts["tasks"] = counts["sales"]
 
     if access["can_view_orders"] and access["can_collect_payments"]:
@@ -64,9 +70,7 @@ def notification_snapshot(access, *, mobile=False):
         counts["sales"] += counts["payments"]
 
     if access["can_work_kitchen"]:
-        add("kitchen", "kitchen", "Món chờ bếp chế biến", OrderItem.objects.filter(
-            status=OrderItem.Status.PENDING, order__status__in=active,
-        ).count(), reverse("kitchen:workspace") + "#pending")
+        add("kitchen", "kitchen", "Món chờ bếp chế biến", item_counts.get(OrderItem.Status.PENDING, 0), reverse("kitchen:workspace") + "#pending")
 
     if access["can_view_inventory"]:
         add("inventory", "inventory", "Nguyên liệu sắp hết", Ingredient.objects.filter(

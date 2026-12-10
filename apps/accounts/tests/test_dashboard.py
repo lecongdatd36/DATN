@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 from apps.orders.models import Order, Invoice
 from apps.accounts.dashboard import dashboard_data
+from apps.seating.models import Area, DiningTable
 
 
 class ManagementDashboardTests(TestCase):
@@ -29,6 +30,28 @@ class ManagementDashboardTests(TestCase):
         self.assertEqual(len(data['chart']['labels']),7)
         self.assertEqual(data['chart']['revenue'][0],0)
         self.assertEqual(sum(row['count'] for row in data['distribution']),data['order_count'])
+
+    def test_dashboard_statistics_need_only_five_database_round_trips(self):
+        with self.assertNumQueries(5):
+            data = dashboard_data(self.manager, 7)
+        self.assertEqual(data['order_count'], 3)
+        self.assertEqual(data['chart']['orders'][-1], 3)
+
+    def test_daily_status_totals_exclude_yesterday_and_preserve_empty_statuses(self):
+        Order.objects.update(created_at=self.start - timedelta(seconds=1))
+        for index, status in enumerate((Order.Status.OPEN, Order.Status.OPEN, Order.Status.COMPLETED)):
+            order = Order.objects.create(order_code=f'DASH-STATUS-{index}', status=status)
+            Order.objects.filter(pk=order.pk).update(created_at=self.start + timedelta(minutes=1))
+        area = Area.objects.create(name='Dashboard active area')
+        inactive_area = Area.objects.create(name='Dashboard inactive area', is_active=False)
+        DiningTable.objects.create(code='DASH-T1', area=area, capacity=2, status=DiningTable.Status.OCCUPIED)
+        DiningTable.objects.create(code='DASH-T2', area=area, capacity=2)
+        DiningTable.objects.create(code='DASH-T3', area=inactive_area, capacity=2, status=DiningTable.Status.OCCUPIED)
+        data = dashboard_data(self.manager, 7)
+        self.assertEqual(data['order_count'], 3)
+        self.assertEqual(data['chart']['orders'][-2:], [3, 3])
+        self.assertEqual([row['count'] for row in data['distribution']], [2, 0, 0, 1, 0])
+        self.assertEqual((data['table_count'], data['occupied_count']), (2, 1))
 
     def test_manager_page_renders_chart_and_populated_order_without_writes(self):
         self.client.force_login(self.manager)

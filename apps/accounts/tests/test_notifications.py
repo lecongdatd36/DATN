@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -14,6 +14,8 @@ from apps.orders.models import (
     Order, OrderItem, PaymentRequest, QRCheckInRequest, QROrderRequest, QRServiceRequest,
 )
 from apps.seating.models import Area, DiningTable
+from core.context_processors import access_policy
+from core.notifications import notification_snapshot
 
 
 class NotificationTests(TestCase):
@@ -75,6 +77,15 @@ class NotificationTests(TestCase):
         })
         QRCheckInRequest.objects.filter(pk=self.checkin.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
         self.assertEqual(self.state().json()["counts"]["sales"], 4)
+
+    def test_full_notification_snapshot_uses_nine_database_round_trips(self):
+        request = RequestFactory().get('/')
+        request.user = self.manager
+        access = access_policy(request)['access']
+        with self.assertNumQueries(9):
+            snapshot = notification_snapshot(access)
+        self.assertEqual(snapshot['counts']['tasks'], 4)
+        self.assertEqual(snapshot['counts']['kitchen'], 1)
 
     def test_counts_and_etag_change_after_work_is_processed(self):
         response = self.state()
