@@ -90,12 +90,12 @@
     </main>
 
     {% if user.is_authenticated %}
-            <footer class="admin-footer"><span>QLNH · Quản lý nhà hàng</span><span>© {% now 'Y' %}</span></footer>
+            <footer class="admin-footer"><span>Cơm Quê</span><span>© {% now 'Y' %}</span></footer>
         </div>
         {% include 'staff/mobile/nav.html' with management_mobile=True %}
     </div>
     {% else %}
-    <footer class="public-footer"><div class="container py-3 d-flex flex-wrap justify-content-between gap-2"><span>QLNH · Quản lý nhà hàng</span><span>Đồ án tốt nghiệp · {% now 'Y' %}</span></div></footer>
+    <footer class="public-footer"><div class="container py-3 d-flex flex-wrap justify-content-between gap-2"><span>Cơm Quê</span><span>Đồ án tốt nghiệp · {% now 'Y' %}</span></div></footer>
     {% endif %}
 
     {% if user.is_authenticated %}
