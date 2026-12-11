@@ -1,7 +1,7 @@
 {% extends 'staff/base_staff.html' %}
 {% load static menu_money %}
 {% block staff_title %}Bán hàng · QLNH{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/staff-workspaces.css' %}?v=16"><link rel="stylesheet" href="{% static 'css/qr-requests.css' %}?v=1">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/staff-workspaces.css' %}?v=17"><link rel="stylesheet" href="{% static 'css/qr-requests.css' %}?v=1">{% endblock %}
 {% block staff_content %}
 <section class="container-fluid px-2 px-md-3 pb-4 sales-workspace{% if selected_order %} has-selected-order{% endif %}" data-mobile-pos-page data-mobile-url="{% url 'sales:mobile' %}" data-live-workspace data-state-url="{% url 'sales:state' %}" data-customer-lookup-url="{% url 'sales:customer_lookup' %}" data-selected-order-id="{% if selected_order %}{{ selected_order.pk }}{% endif %}">
   <div class="workspace-feedback alert alert-danger" data-sales-feedback role="alert" aria-live="assertive" hidden></div>
