@@ -35,7 +35,7 @@ def kitchen_items(*, q="", status=""):
 
 
 def payable_table_orders(*, area_id=None):
-    from .services import payment_preview
+    from .services import payment_previews
 
     queryset = (
         Order.objects.filter(
@@ -56,14 +56,18 @@ def payable_table_orders(*, area_id=None):
         invoice = getattr(order, "invoice", None)
         if invoice and invoice.status != Invoice.Status.UNPAID:
             continue
-        preview = payment_preview(order)
+        ready.append(order)
+    previews = payment_previews(ready)
+    payable = []
+    for order in ready:
+        preview = previews[order.pk]
         remaining = preview["due"]
         if remaining <= Decimal("0"):
             continue
         order.payable_amount = remaining
         order.discount_amount_preview = preview["discount"]
-        ready.append(order)
-    return ready
+        payable.append(order)
+    return payable
 
 
 def payment_areas():

@@ -7,7 +7,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 from django.utils import timezone
 
 from core.seating_lock import lock_seating_schedule
@@ -16,7 +16,7 @@ from apps.bookings.models import Booking, BookingActivityLog
 from apps.bookings.permissions import has_booking_permission
 from apps.bookings.services import seat_walk_in
 from apps.menu.models import Dish
-from apps.customers.models import Customer
+from apps.customers.models import Customer, MembershipTier
 from apps.customers.services import tier_for_spending
 from apps.seating.models import DiningTable, DiningTableQRToken
 from .models import (
@@ -77,13 +77,16 @@ def _check_pending_zalopay(order):
         raise ValidationError("Hóa đơn đang chờ kết quả ZaloPay. Truy vấn giao dịch đó trước khi thu bằng phương thức khác.")
 
 
-def payment_preview(order, promotion_code=None):
+def payment_preview(order, promotion_code=None, *, membership_tiers=None, deposit_balance=None):
     """Return the authoritative member and promotion discount preview."""
     subtotal = order.total
     customer = order.customer
     tier = None
     if customer:
-        tier = tier_for_spending(customer.total_spending)
+        if membership_tiers is None:
+            tier = tier_for_spending(customer.total_spending)
+        else:
+            tier = next((row for row in membership_tiers if row.minimum_spending <= customer.total_spending), None)
     discount_percent = tier.discount_percent if tier else Decimal("0")
     membership_discount = (subtotal * discount_percent / Decimal("100")).quantize(
         Decimal("1"), rounding=ROUND_HALF_UP
@@ -116,7 +119,9 @@ def payment_preview(order, promotion_code=None):
     total_discount = membership_discount + promotion_discount
     from apps.reservations.services import deposit_for_order
     invoice_total = max(Decimal("0"), subtotal - total_discount)
-    deposit_credit = min(invoice_total, deposit_for_order(order))
+    if deposit_balance is None:
+        deposit_balance = deposit_for_order(order)
+    deposit_credit = min(invoice_total, deposit_balance)
     return {
         "subtotal": subtotal,
         "tier": tier,
@@ -129,6 +134,30 @@ def payment_preview(order, promotion_code=None):
         "invoice_total": invoice_total,
         "deposit_credit": deposit_credit,
         "due": invoice_total - deposit_credit,
+    }
+
+
+def payment_previews(orders):
+    """Quote a screen's orders with a fixed number of related-data reads.
+
+    Reuse eager-loaded customers/items and read tiers and deposits once per
+    batch. Payment mutations still call payment_preview with fresh defaults.
+    """
+    from apps.reservations.services import deposit_balances_for_bookings
+
+    orders = list(orders)
+    if not orders:
+        return {}
+    prefetch_related_objects(orders, "customer", "items")
+    tiers = list(MembershipTier.objects.filter(is_active=True).order_by("-minimum_spending", "-pk")) if any(
+        order.customer_id for order in orders
+    ) else []
+    deposits = deposit_balances_for_bookings(order.booking_id for order in orders)
+    return {
+        order.pk: payment_preview(
+            order, membership_tiers=tiers, deposit_balance=deposits.get(order.booking_id, Decimal(0)),
+        )
+        for order in orders
     }
 
 

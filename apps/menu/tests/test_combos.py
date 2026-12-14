@@ -5,7 +5,7 @@ import json
 from django.core.exceptions import ValidationError
 from django.test import TestCase, Client, override_settings
 from django.urls import reverse
-from apps.menu.models import Dish, Combo
+from apps.menu.models import Dish, Combo, ComboItem
 from apps.menu.combos import save_combo, allocated_components, expand_selections
 from apps.reservations import services
 from apps.reservations.forms import OfferForm
@@ -67,6 +67,41 @@ class ComboTests(TestCase):
                       [{"combo_id":self.combo.pk,"dish_id":self.dish.pk,"quantity":1}]):
             with self.assertRaises(ValidationError):
                 expand_selections(items)
+
+    def test_many_dishes_are_resolved_in_one_query(self):
+        dishes = [Dish.objects.create(
+            code=f"BATCH{number}", name=f"Batch dish {number}", category=self.category,
+            unit=self.unit, price=10000 + number,
+        ) for number in range(10)]
+        selections = [{"dish_id": dish.pk, "quantity": 2} for dish in reversed(dishes)]
+        with self.assertNumQueries(1):
+            parts, snapshots = expand_selections(selections)
+        self.assertEqual([part["dish"].pk for part in parts], [dish.pk for dish in reversed(dishes)])
+        self.assertEqual(sum(part["quantity"] * part["unit_price"] for part in parts), sum(dish.price * 2 for dish in dishes))
+        self.assertEqual(snapshots, [])
+
+    def test_mixed_cart_uses_three_queries_and_checks_each_combo(self):
+        combos = [self.combo]
+        for number in range(4):
+            combo = Combo.objects.create(code=f"BULK{number}", name=f"Bulk combo {number}", people=2, price=100000)
+            ComboItem.objects.bulk_create([ComboItem(combo=combo, **part) for part in self.parts])
+            combos.append(combo)
+        selections = [{"combo_id": combo.pk, "quantity": 1} for combo in combos]
+        selections.append({"dish_id": self.side.pk, "quantity": 2})
+        with self.assertNumQueries(3):
+            parts, snapshots = expand_selections(selections)
+        self.assertEqual(sum(part["quantity"] * part["unit_price"] for part in parts), sum(combo.price for combo in combos) + self.side.price * 2)
+        self.assertEqual([snapshot["id"] for snapshot in snapshots], [combo.pk for combo in combos])
+        Dish.objects.filter(pk=self.side.pk).update(status="SOLD_OUT")
+        with self.assertRaises(ValidationError):
+            expand_selections(selections)
+
+    def test_empty_and_invalid_carts_need_no_catalog_queries(self):
+        with self.assertNumQueries(0):
+            self.assertEqual(expand_selections([]), ([], []))
+            for selections in ([None], [{"dish_id": True, "quantity": 1}], [{"dish_id": self.side.pk, "quantity": 0}]):
+                with self.assertRaises(ValidationError):
+                    expand_selections(selections)
 
     def test_cart_csrf_isolation_price_checks_and_unavailable_component(self):
         protected=Client(enforce_csrf_checks=True)

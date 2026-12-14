@@ -87,6 +87,7 @@ def expand_selections(items):
     if not isinstance(items, list) or len(items) > 50:
         raise ValidationError(_("Giỏ hàng tối đa 50 món/combo khác nhau."))
     expanded, snapshots, seen, quantities = [], [], set(), defaultdict(int)
+    selections = []
     for data in items:
         if not isinstance(data, dict) or type(data.get("quantity")) is not int or not 1 <= data["quantity"] <= 100:
             raise ValidationError(_("Số lượng phải từ 1 đến 100."))
@@ -99,8 +100,18 @@ def expand_selections(items):
         note = str(data.get("note", "")).strip()
         if len(note) > (300 if is_combo else 500):
             raise ValidationError(_("Ghi chú tối đa 500 ký tự."))
+        selections.append((is_combo, key, quantity, note))
+
+    # Resolve each catalog once; cart size must not multiply database round trips.
+    combo_ids = [key for is_combo, key, _, _ in selections if is_combo]
+    dish_ids = [key for is_combo, key, _, _ in selections if not is_combo]
+    combos = {row.pk: row for row in combo_catalog().filter(pk__in=combo_ids)} if combo_ids else {}
+    dishes = {
+        row.pk: row for row in Dish.objects.select_related("category", "unit").filter(pk__in=dish_ids)
+    } if dish_ids else {}
+    for is_combo, key, quantity, note in selections:
         if is_combo:
-            combo = combo_catalog().filter(pk=key).first()
+            combo = combos.get(key)
             if not combo or not combo.is_orderable:
                 raise ValidationError(_("Combo đã thay đổi, hết thành phần hoặc ngừng bán. Vui lòng chọn lại."))
             parts = allocated_components(combo)
@@ -109,7 +120,7 @@ def expand_selections(items):
                 "items": [{"dish_id": part.dish_id, "name": part.dish.name, "name_en": part.dish.name_en, "quantity": part.quantity} for part in combo.components]})
         else:
             combo = None
-            dish = Dish.objects.select_related("category", "unit").filter(pk=key).first()
+            dish = dishes.get(key)
             if not dish or not dish.is_orderable:
                 raise ValidationError(_("Một món đã hết/ngừng bán. Hãy chọn lại thực đơn."))
             parts = [(dish, 1, dish.price)]

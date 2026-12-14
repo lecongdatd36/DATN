@@ -36,7 +36,7 @@ def mobile_url(page="tables", **params):
     return reverse("sales:mobile") + "?" + urlencode({"page": page, **{key: value for key, value in params.items() if value is not None}})
 
 
-def payment_quote(order, promotion=None):
+def payment_quote(order, promotion=None, *, preview=None):
     invoice = getattr(order, "invoice", None)
     if invoice and invoice.paid_amount > 0:
         if promotion is not None and promotion != invoice.promotion_code:
@@ -44,7 +44,8 @@ def payment_quote(order, promotion=None):
         return {"subtotal": invoice.subtotal, "discount": invoice.discount_amount,
                 "due": invoice.remaining, "promotion_code": invoice.promotion_code,
                 "paid": invoice.paid_amount, "locked": True}
-    preview = services.payment_preview(order, promotion_code=promotion)
+    if preview is None:
+        preview = services.payment_preview(order, promotion_code=promotion)
     return {**preview, "paid": Decimal("0"), "locked": False}
 
 
@@ -106,8 +107,9 @@ class MobileWorkspaceView(SalesWorkspaceView):
             context["mobile_payment_pending"] = order.online_payments.filter(status=OnlinePayment.Status.PENDING).exists()
             context["mobile_can_pay"] = context["selected_can_request_payment"] and not context["mobile_payment_pending"]
             group = context["selected_split_group"]
+            group_previews = services.payment_previews(group)
             for check in group:
-                check.mobile_due = payment_quote(check)["due"]
+                check.mobile_due = payment_quote(check, preview=group_previews[check.pk])["due"]
             context["mobile_group"] = group
             if page == "menu":
                 from apps.menu.models import Category, Dish
@@ -123,6 +125,7 @@ class MobileWorkspaceView(SalesWorkspaceView):
                 context["dishes"] = dishes
         if page == "payments":
             checks = list(context["active_orders"])
+            previews = services.payment_previews(checks)
             pending_ids = set(OnlinePayment.objects.filter(
                 order_id__in=[check.pk for check in checks], status=OnlinePayment.Status.PENDING
             ).values_list("order_id", flat=True))
@@ -132,7 +135,7 @@ class MobileWorkspaceView(SalesWorkspaceView):
                 check.mobile_quantity = sum(item.quantity for item in live)
                 check.mobile_pending = check.pk in pending_ids
                 check.mobile_can_pay = bool(live) and not check.mobile_unserved and not check.mobile_pending
-                check.mobile_due = payment_quote(check)["due"]
+                check.mobile_due = payment_quote(check, preview=previews[check.pk])["due"]
             context["mobile_checks"] = sorted(checks, key=lambda check: not check.mobile_can_pay)
         if page == "tasks":
             context["ready_items"] = OrderItem.objects.filter(status=OrderItem.Status.READY, order__status__in=(Order.Status.OPEN, Order.Status.IN_PROGRESS)).select_related("order__table__area", "dish").order_by("ready_at", "pk")

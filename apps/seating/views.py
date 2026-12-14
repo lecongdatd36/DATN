@@ -97,10 +97,11 @@ class TableListView(AreaListView):
             order.pk: order
             for order in Order.objects.filter(pk__in=order_ids).select_related("customer").prefetch_related("items")
         }
+        previews = order_services.payment_previews(current_orders.values())
         for table in rows:
             order = current_orders.get(table.current_order_id)
             if order:
-                preview = order_services.payment_preview(order)
+                preview = previews[order.pk]
                 table.current_order_subtotal = preview["subtotal"]
                 table.current_order_total = preview["due"]
                 table.current_order_discount = preview["discount"]

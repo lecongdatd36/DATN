@@ -552,6 +552,17 @@ def deposit_for_order(order):
     return available_balance(row)
 
 
+def deposit_balances_for_bookings(booking_ids):
+    """Read current deposit balances in bulk for a screen, without caching money."""
+    booking_ids = {pk for pk in booking_ids if pk is not None}
+    if not booking_ids:
+        return {}
+    rows = Reservation.objects.filter(
+        booking_id__in=booking_ids, status__in=("CONFIRMED", "SEATED"),
+    ).prefetch_related("deposits", "refunds", "allocations")
+    return {row.booking_id: available_balance(row) for row in rows}
+
+
 def allocate_deposit(order,invoice,total,expected=None):
     """Caller holds seating/menu locks. This records a credit, never new cash."""
     existing=DepositAllocation.objects.filter(invoice=invoice).first()

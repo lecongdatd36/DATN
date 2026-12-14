@@ -170,8 +170,9 @@ class SalesWorkspaceView(SalesAccessMixin, TemplateView):
             .select_related("order__table", "order__customer")
             .prefetch_related("order__items")
         )
+        previews = services.payment_previews(payment_request.order for payment_request in payment_requests)
         for payment_request in payment_requests:
-            payment_request.payable_amount = services.payment_preview(payment_request.order)["due"]
+            payment_request.payable_amount = previews[payment_request.order_id]["due"]
         qr_requests = list(
             QROrderRequest.objects.filter(status=QROrderRequest.Status.WAITING_CONFIRMATION)
             .select_related("table__area", "order")
