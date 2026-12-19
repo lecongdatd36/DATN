@@ -19,7 +19,7 @@ def inventory_report(context, request):
 def usage_report(context, request):
     report = Report("Báo cáo sử dụng nguyên liệu trong ngày", f"su-dung-nguyen-lieu-{context['usage_day']:%Y%m%d}.pdf", f"Ngày {day(context['usage_day'])} (giờ Việt Nam)", wide=True)
     report.note(f"Nguyên liệu đã xuất: {context['used_ingredient_count']}. Giao dịch trong ngày: {context['usage_transaction_count']}.")
-    report.note("Sử dụng ròng = xuất theo món + xuất thủ công - hoàn do hủy món. Hao hụt được ghi riêng. Hoàn lượng xuất từ ngày trước có thể làm số ròng hôm nay âm.")
+    report.note("Sử dụng ròng = xuất theo món + xuất thủ công - hoàn do hủy món. Hao hụt gồm ghi nhận riêng và thiếu qua kiểm kê, không tính phần thừa. Hoàn lượng xuất từ ngày trước có thể làm số ròng hôm nay âm.")
     report.table("Tổng hợp theo nguyên liệu", ["Nguyên liệu", "Đơn vị", "Theo món", "Xuất thủ công", "Hoàn kho", "Sử dụng ròng", "Hao hụt"],
                  [[f"{row['ingredient__code']} - {row['ingredient__name']}", row["ingredient__unit"]] + [number(row[key]) for key in ("sale_quantity", "export_quantity", "return_quantity", "used_quantity", "waste_quantity")] for row in context["usage_rows"]], widths=(3, 1, 1, 1, 1, 1, 1), numeric=(2, 3, 4, 5, 6))
     report.table("Toàn bộ giao dịch trong ngày", ["Thời gian", "Nguyên liệu", "Loại", "Số lượng", "Ghi chú", "Người ghi"],
@@ -69,7 +69,8 @@ def stocktake_report(context, request):
 
 def waste_report(context, request):
     rows = list(context["records"])
-    report = Report("Báo cáo hao hụt và hư hỏng", "hao-hut-kho.pdf", "Toàn bộ khoản hao hụt đã ghi nhận.", wide=True)
+    report = Report("Báo cáo hao hụt và hư hỏng", "hao-hut-kho.pdf", "Gồm hao hụt ghi nhận riêng và phần thiếu khi chốt kiểm kê; không tính phần thừa.", wide=True)
+    report.note("Thiếu qua kiểm kê được tổng hợp từ giao dịch đã cập nhật tồn, không trừ kho lần nữa. Giá trị theo đơn giá vốn đã lưu khi chốt.")
     report.note(f"Tổng giá trị hao hụt: {money(sum(row.total_cost for row in rows))}.")
     report.table("Chi tiết hao hụt", ["Mã / thời gian", "Nguyên liệu", "Nguyên nhân", "Số lượng", "Giá trị", "Ghi chú", "Người ghi"],
                  [[f"{row.waste_code}\n{moment(row.created_at)}", row.ingredient.name, row.get_reason_display(), f"{number(row.quantity)} {row.ingredient.unit}", money(row.total_cost), row.note, username(row.recorded_by)] for row in rows], widths=(1.7, 2, 1, 1, 1.3, 2, 1), numeric=(3, 4))

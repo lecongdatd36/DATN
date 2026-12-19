@@ -56,7 +56,7 @@ def operational_report(context, request):
         ["Lãi gộp", money(context["gross_profit"]), "Doanh thu sau hoàn trừ giá vốn; chưa trừ chi phí vận hành"],
         ["Biên lãi gộp", f"{number(context['gross_margin'], 1)}%", "Lãi gộp / doanh thu sau hoàn"],
         ["Nhập hàng", money(context["purchase_cost"]), "Phiếu đã nhận hàng trong kỳ"],
-        ["Hao hụt", money(context["waste_cost"]), "Hao hụt đã ghi nhận và món đặt trước đã tiêu hao khi hủy"],
+        ["Hao hụt", money(context["waste_cost"]), "Hao hụt đã ghi nhận, thiếu qua kiểm kê và món đặt trước đã tiêu hao khi hủy"],
         ["Giá trị hóa đơn trung bình", money(context["average_bill"]), "Trung bình hóa đơn chốt trong kỳ, trước hoàn"],
         ["Đang chờ thu", money(context["outstanding"]["total"]), f"{context['outstanding']['count']} hóa đơn chưa thu đủ tại thời điểm xuất"],
         ["Khách hàng mới", context["new_customers"], "Hồ sơ tạo trong kỳ"],

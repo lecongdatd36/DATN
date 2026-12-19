@@ -18,10 +18,10 @@ from .forms import (
     PurchaseReceiptLineForm, RecipeIngredientForm, SupplierForm, WasteRecordForm,
 )
 from .models import (
-    Ingredient, InventoryTransaction, PurchaseReceipt, RecipeIngredient, Stocktake, Supplier, WasteRecord,
+    Ingredient, InventoryTransaction, PurchaseReceipt, RecipeIngredient, Stocktake, Supplier,
 )
 from .permissions import has_inventory_permission
-from .selectors import daily_ingredient_usage
+from .selectors import daily_ingredient_usage, inventory_waste_records
 from .services import (
     add_purchase_line, cancel_purchase_receipt, cancel_stocktake, confirm_purchase_receipt,
     create_purchase_receipt, create_stocktake, delete_recipe_line, post_stocktake,
@@ -300,7 +300,7 @@ class StocktakeDetailView(InventoryPermissionMixin, PDFExportMixin, TemplateView
             else:
                 quantities = {line.pk: request.POST.get(f"actual_{line.pk}", "") for line in self.stocktake.lines.all()}
                 post_stocktake(actor=request.user, stocktake_id=self.stocktake.pk, actual_quantities=quantities)
-                messages.success(request, "Đã chốt kiểm kê và ghi nhận toàn bộ chênh lệch.")
+                messages.success(request, "Đã chốt kiểm kê, cập nhật tồn và tự tổng hợp phần thiếu vào hao hụt.")
         except (ValidationError, ArithmeticError, ValueError) as error:
             messages.error(request, " ".join(error.messages) if isinstance(error, ValidationError) else "Tồn thực tế không hợp lệ.")
         return redirect("inventory:stocktake_detail", pk=self.stocktake.pk)
@@ -311,10 +311,10 @@ class WasteRecordView(InventoryPermissionMixin, PDFExportMixin, TemplateView):
     template_name = "staff/inventory/waste.html"
 
     def get_context_data(self, **kwargs):
-        records = WasteRecord.objects.select_related("ingredient", "recorded_by")
+        records = inventory_waste_records(limit=None if self.request.GET.get("export") == "pdf" else 50)
         return super().get_context_data(
             form=kwargs.get("form") or WasteRecordForm(),
-            records=records if self.request.GET.get("export") == "pdf" else records[:50],
+            records=records,
             can_manage=has_inventory_permission(self.request.user, "manage_inventory"), **kwargs,
         )
 

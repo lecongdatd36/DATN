@@ -8,6 +8,7 @@ from apps.bookings.models import Booking
 from apps.customers.models import Customer
 from apps.orders.models import Invoice, InvoiceRefund, OrderItem, Payment, PaymentReconciliation, ZaloPayTransaction
 from apps.inventory.models import PurchaseReceipt, PurchaseReceiptLine, WasteRecord
+from apps.inventory.selectors import stocktake_shortages
 
 
 MONEY_FIELD = DecimalField(max_digits=14, decimal_places=0)
@@ -56,6 +57,9 @@ def report_data(start_at, end_at):
     )["total"]
     waste_cost = WasteRecord.objects.filter(created_at__gte=start_at, created_at__lt=end_at).aggregate(
         total=_money_sum("total_cost")
+    )["total"]
+    waste_cost += stocktake_shortages().filter(created_at__gte=start_at, created_at__lt=end_at).aggregate(
+        total=_money_sum("shortage_cost")
     )["total"]
 
     payments = Payment.objects.filter(created_at__gte=start_at, created_at__lt=end_at).exclude(method=Payment.Method.DEPOSIT)

@@ -13,7 +13,7 @@
     <div class="col-sm-6"><div class="project-card p-3"><small class="text-secondary">Nguyên liệu đã xuất</small><strong class="d-block h3 mb-0">{{ used_ingredient_count }}</strong></div></div>
     <div class="col-sm-6"><div class="project-card p-3"><small class="text-secondary">Giao dịch trong ngày</small><strong class="d-block h3 mb-0">{{ usage_transaction_count }}</strong></div></div>
   </div>
-  <p class="text-secondary small">Sử dụng ròng = xuất theo món + xuất thủ công − hoàn do hủy món. Hao hụt được ghi riêng. Hoàn nguyên liệu đã xuất từ ngày trước có thể làm số ròng hôm nay âm.</p>
+  <p class="text-secondary small">Sử dụng ròng = xuất theo món + xuất thủ công − hoàn do hủy món. Hao hụt gồm ghi nhận riêng và phần thiếu qua kiểm kê, không tính phần thừa. Hoàn nguyên liệu đã xuất từ ngày trước có thể làm số ròng hôm nay âm.</p>
   <div class="project-card table-responsive mb-4">
     <table class="table align-middle"><thead><tr><th>Nguyên liệu</th><th>Đơn vị</th><th>Theo món bán</th><th>Xuất thủ công</th><th>Hoàn kho</th><th>Sử dụng ròng</th><th>Hao hụt</th></tr></thead><tbody>
       {% for row in usage_rows %}<tr>

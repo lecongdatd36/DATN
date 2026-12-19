@@ -34,7 +34,8 @@ class DailyUsageTests(TestCase):
         self.entry("SALE_RETURN", 3)
         self.entry("WASTE", Decimal("0.5"))
         self.entry("IMPORT", 80)
-        self.entry("STOCKTAKE", 60)
+        surplus = self.entry("STOCKTAKE", 60)
+        InventoryTransaction.objects.filter(pk=surplus.pk).update(stock_before=100, stock_after=160)
         report = daily_ingredient_usage(day=self.day)
         row = report["usage_rows"][0]
         self.assertEqual(row["used_quantity"], Decimal(34))
