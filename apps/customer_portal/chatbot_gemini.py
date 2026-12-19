@@ -5,7 +5,7 @@ import logging
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
-FREE_TIER_MODELS = frozenset({"gemini-2.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"})
+FREE_TIER_MODELS = frozenset({"gemini-2.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash"})
 
 from .chatbot_contract import SYSTEM_INSTRUCTION, RESPONSE_SCHEMA, ChatUnavailable, validate_reply, localized_system_instruction
 

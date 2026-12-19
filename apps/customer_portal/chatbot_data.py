@@ -1,4 +1,5 @@
 """Explicit read-only public context. Never serialize model objects or internals."""
+import re
 import unicodedata
 
 from django.conf import settings
@@ -20,6 +21,19 @@ def public_restaurant(request):
 def normalized(text):
     return " ".join("".join(c for c in unicodedata.normalize("NFKD", text.lower().replace("đ", "d"))
                             if not unicodedata.combining(c)).split())
+
+
+def mentions_dish(name, text):
+    """Match complete dish phrases rather than fragments of unrelated words."""
+    name = " ".join(unicodedata.normalize("NFC", name).casefold().split())
+    text = " ".join(unicodedata.normalize("NFC", text).casefold().split())
+    if not name:
+        return False
+    phrase = re.escape(name)
+    if len(name) == 1 or name.isdecimal():
+        return bool(re.search(r"(?<!\w)(?:món|mon|dish|item)\s+[\"'“‘]?" + phrase + r"(?!\w)", text)
+                    or re.search(r"[\"'“‘]" + phrase + r"[\"'”’]", text))
+    return bool(re.search(r"(?<!\w)" + phrase + r"(?!\w)", text))
 
 
 def navigation_links():
@@ -75,7 +89,8 @@ def public_context(message, history):
     if any(phrase in query for phrase in ("goi them", "an them", "goi y them", "chon them")):
         selections = [message] + [item["text"] for item in reversed(history) if item["role"] == "user"]
         for selection in selections:
-            selected = {pk for pk, row in available.items() if normalized(row["name"]) in normalized(selection)}
+            selected = {pk for pk, row in available.items()
+                        if mentions_dish(normalized(row["name"]), normalized(selection))}
             if selected:
                 suggestions = [available[item["id"]] for item in dish_recommendations(selected)
                                if item["id"] in available]

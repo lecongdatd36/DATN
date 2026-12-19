@@ -223,6 +223,43 @@ class CustomerChatTests(TestCase):
         self.assertEqual(response.json()["dishes"], [])
         self.assertIn("hiện tạm hết, nên chưa thể gọi", response.json()["answer"])
 
+    def test_short_sold_out_names_do_not_replace_math_or_general_answers(self):
+        Dish.objects.filter(pk=self.sold.pk).update(name="a")
+        for answer in ("1+1 bằng 2.", "A database stores data.", "Bạn có thể học bằng ví dụ."):
+            with self.subTest(answer=answer):
+                self.mock_reply.return_value = {"answer": answer, "dish_ids": []}
+                response = self.post({"message": "1+1 bằng mấy?"})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["answer"], answer)
+
+    def test_dish_words_do_not_match_inside_other_words_or_different_accents(self):
+        for dish_name, answer in (("An", "Bạn có thể sử dụng database."),
+                                  ("Cá", "Tất cả các số chẵn đều chia hết cho 2.")):
+            with self.subTest(dish=dish_name):
+                Dish.objects.filter(pk=self.sold.pk).update(name=dish_name)
+                self.mock_reply.return_value = {"answer": answer, "dish_ids": []}
+                response = self.post({"message": "Giải thích một kiến thức thông thường"})
+                self.assertEqual(response.json()["answer"], answer)
+
+    def test_explicit_reference_to_short_sold_out_dish_is_still_blocked(self):
+        Dish.objects.filter(pk=self.sold.pk).update(name="a")
+        self.mock_reply.return_value = {"answer": "Bạn có thể gọi món a.", "dish_ids": []}
+        response = self.post({"message": "Tư vấn thực đơn"})
+        self.assertIn("a hiện tạm hết", response.json()["answer"])
+
+    def test_sold_out_dish_id_is_blocked_even_without_its_name_in_text(self):
+        self.mock_reply.return_value = {"answer": "Bạn hãy chọn món này.", "dish_ids": [self.sold.pk]}
+        response = self.post()
+        self.assertEqual(response.json()["dishes"], [])
+        self.assertIn("hiện tạm hết", response.json()["answer"])
+
+    def test_short_menu_name_does_not_select_dishes_from_unrelated_words(self):
+        Dish.objects.filter(pk=self.available.pk).update(name="a")
+        with patch("apps.customer_portal.chatbot_data.dish_recommendations") as recommendations:
+            context, _ = public_context("Gợi ý thêm gà", [])
+        self.assertEqual(context["apriori"], [])
+        recommendations.assert_not_called()
+
     def test_booking_allergy_private_information_and_missing_facts_do_not_use_ai(self):
         with override_settings(RESTAURANT_PUBLIC_INFO={"name": "QLNH", "address": "", "opening_hours": "", "phone": "", "email": "", "policy": ""}):
             for message, phrase in (("Tôi muốn đặt bàn", "chưa tạo đặt bàn"),

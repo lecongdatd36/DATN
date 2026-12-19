@@ -9,7 +9,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_POST
 
-from .chatbot_data import navigation_links, normalized, policy_reply, public_context
+from .chatbot_data import mentions_dish, navigation_links, policy_reply, public_context
 from .chatbot_service import ChatUnavailable, configured, generate_reply, context_limit, provider_name
 from .chatbot_storage import conversation_lock, enforce_rate, load_conversation, save_conversation
 
@@ -82,11 +82,13 @@ def customer_chat(request):
             # cannot become an orderable recommendation from an obsolete snapshot.
             current_context, current_available = public_context("", [])
             current_menu = {item["id"]: item for item in current_context["menu"]}
-            if any(current_menu.get(item["id"]) != item for item in context["menu"]):
+            menu_changed = any(current_menu.get(item["id"]) != item for item in context["menu"])
+            if menu_changed:
                 answer["answer"] = "Thực đơn vừa thay đổi trong lúc tư vấn. Mời bạn xem giá và trạng thái mới trên thực đơn; các thẻ món bên dưới đã được kiểm tra lại."
             sold_mentions = [item["name"] for item in current_context["menu"]
-                             if item["status"] == "SOLD_OUT" and normalized(item["name"]) in normalized(answer["answer"])]
-            if sold_mentions:
+                             if item["status"] == "SOLD_OUT" and
+                             (item["id"] in answer["dish_ids"] or mentions_dish(item["name"], answer["answer"]))]
+            if sold_mentions and not menu_changed:
                 answer["answer"] = ", ".join(sold_mentions) + " hiện tạm hết, nên chưa thể gọi. Bạn có thể chọn món đang bán trên thực đơn hoặc các thẻ món bên dưới."
             supplied_ids = {item["id"] for item in context["menu"]}
             dishes = [current_available[pk] for pk in answer["dish_ids"]

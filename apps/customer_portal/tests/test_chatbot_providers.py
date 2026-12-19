@@ -8,6 +8,17 @@ from apps.customer_portal import chatbot_groq, chatbot_service
 from apps.customer_portal.chatbot_contract import ChatUnavailable
 
 
+@override_settings(CHATBOT_PROVIDER="gemini", GEMINI_API_KEY="unit-test-placeholder",
+                   GEMINI_MODEL="gemini-3.5-flash-lite")
+class GeminiModelConfigurationTests(SimpleTestCase):
+    def test_current_flash_lite_model_is_available_to_the_chat_view(self):
+        self.assertTrue(chatbot_service.configured())
+        with patch("apps.customer_portal.chatbot_service.chatbot_gemini.generate_reply",
+                   return_value={"answer": "Xin chào", "dish_ids": []}) as gemini:
+            self.assertEqual(chatbot_service.generate_reply({}, [], "Hello")["answer"], "Xin chào")
+        gemini.assert_called_once()
+
+
 @override_settings(CHATBOT_PROVIDER="groq", GROQ_API_KEY="groq-test-placeholder", GROQ_MODEL="qwen/qwen3.8-27b")
 class GroqProviderTests(SimpleTestCase):
     def setUp(self):
