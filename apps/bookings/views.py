@@ -23,7 +23,7 @@ from .forms import (
 )
 from .models import Booking, BookingSettings, BookingSettingsLog
 from .permissions import has_booking_permission
-from .selectors import booking_list, overdue_bookings, next_booking, no_show_deadline, recommended_tables
+from .selectors import booking_list, late_arrival_cutoff, overdue_bookings, next_booking, no_show_deadline, recommended_tables
 from .services import (
     TRANSITIONS, create_public_booking, expire_overdue_bookings, save_booking,
     transfer_table, transition_booking, update_booking_settings,
@@ -48,11 +48,30 @@ class BookingListView(BookingPermissionMixin, ListView):
 
     def get_queryset(self):
         self.filter_form = BookingFilterForm(self.request.GET)
-        return booking_list(**self.filter_form.cleaned_data) if self.filter_form.is_valid() else Booking.objects.none()
+        return booking_list(**self.filter_form.cleaned_data).select_related("online_reservation") if self.filter_form.is_valid() else Booking.objects.none()
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(filter_form=self.filter_form, query_string=filter_query_string(self.request.GET), **kwargs)
         context["late_arrival_filter"] = self.filter_form.cleaned_data.get("late_arrival", False)
+        now = timezone.now()
+        no_show_cutoff = late_arrival_cutoff(at=now)
+        for booking in context["page_obj"].object_list:
+            online_reservation = getattr(booking, "online_reservation", None)
+            no_show_ready = (
+                booking.status in (Booking.Status.PENDING, Booking.Status.CONFIRMED)
+                and booking.starts_at <= no_show_cutoff
+            )
+            booking.can_receive = (
+                booking.status == Booking.Status.CONFIRMED
+                and booking.ends_at > now
+                and (booking.starts_at <= now or timezone.localdate(booking.starts_at) == timezone.localdate(now))
+            )
+            booking.can_mark_no_show = no_show_ready and online_reservation is None
+            booking.can_manage_online_no_show = (
+                no_show_ready
+                and online_reservation is not None
+                and online_reservation.status not in ("SEATED", "COMPLETED", "CANCELLED", "NO_SHOW", "EXPIRED", "REJECTED")
+            )
         context["overrun_alerts"] = list(overdue_bookings()[:10])
         for booking in context["overrun_alerts"]:
             booking.next_visit = next_booking(booking)
@@ -76,6 +95,11 @@ class BookingDetailView(BookingPermissionMixin, DetailView):
             order_finished = invoice is not None and invoice.status == Invoice.Status.PAID
         context["order_blocks_completion"] = not order_finished
         now = timezone.now()
+        online_reservation = getattr(booking, "online_reservation", None)
+        context["can_manage_online_reservation"] = (
+            online_reservation is not None
+            and online_reservation.status not in ("SEATED", "COMPLETED", "CANCELLED", "NO_SHOW", "EXPIRED", "REJECTED")
+        )
         can_update_booking = has_booking_permission(self.request.user, "manage_booking")
         no_show_at = no_show_deadline(booking) if booking.status in (Booking.Status.PENDING, Booking.Status.CONFIRMED) else None
         context["late_arrival"] = booking.status in (Booking.Status.PENDING, Booking.Status.CONFIRMED) and no_show_at is not None and now >= no_show_at and booking.ends_at > now

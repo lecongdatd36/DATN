@@ -350,3 +350,15 @@ body.staff-layout:has([data-mobile-table-page]) .admin-topbar { display: flex; }
 .m-table-search { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; padding: 0 12px; border: 1px solid var(--mobile-border); border-radius: 10px; color: var(--mobile-muted); background: var(--mobile-surface); }
 .staff-mobile .m-table-search input { min-width: 0; flex: 1; border: 0; padding-inline: 0; background: transparent; }
 .m-table-search svg { width: 20px; height: 20px; flex: none; }
+
+.staff-layout .dining-table-card.table-state-occupied {
+    border-color: rgba(245, 158, 11, .72) !important;
+    background: linear-gradient(145deg, rgba(254, 243, 199, .72), var(--mobile-surface)) !important;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, .16), 0 0 18px rgba(245, 158, 11, .22) !important;
+}
+.staff-layout .table-state-occupied .table-mini-icon,
+.staff-layout .table-state-occupied .table-status-pill { color: #92400e; background: #fef3c7; }
+.staff-layout .table-state-occupied .table-state-copy strong { color: #b45309; }
+.staff-layout .mobile-table-totals .is-occupied { background: #f59e0b; }
+.staff-layout .table-summary-strip .is-occupied strong { color: #b45309; }
+.staff-layout .table-summary-strip .is-occupied::before { background: #f59e0b; }

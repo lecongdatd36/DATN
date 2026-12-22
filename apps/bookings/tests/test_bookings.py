@@ -14,6 +14,7 @@ from apps.bookings.selectors import available_tables
 from apps.bookings.services import expire_overdue_bookings, save_booking, transition_booking
 from apps.customers.models import Customer
 from apps.customers.services import delete_customer
+from apps.reservations.models import Reservation
 from apps.seating.models import Area, DiningTable
 from apps.seating.services import save_area, save_table
 
@@ -235,7 +236,51 @@ class BookingTests(TestCase):
         response = self.client.get(reverse("bookings:list"), {"late_arrival": "1"})
         self.assertContains(response, late.booking_code)
         self.assertContains(response, f'href="tel:{late.customer_phone}"')
+        self.assertContains(response, reverse("bookings:transition", args=(late.pk, Booking.Status.SEATED)))
+        self.assertContains(response, reverse("bookings:transition", args=(late.pk, Booking.Status.NO_SHOW)))
         self.assertNotContains(response, upcoming.booking_code)
+
+    def test_booking_list_replaces_expired_receive_action_with_no_show_action(self):
+        now = timezone.now()
+        overdue = Booking.objects.create(
+            customer=self.customer, table=self.table, customer_name="Khách không đến",
+            customer_phone=self.customer.phone, party_size=2,
+            starts_at=now - timedelta(days=1), ends_at=now - timedelta(hours=22),
+            status=Booking.Status.CONFIRMED,
+        )
+        self.client.force_login(self.manager)
+
+        response = self.client.get(reverse("bookings:list"))
+
+        self.assertContains(response, overdue.booking_code)
+        self.assertContains(response, reverse("bookings:transition", args=(overdue.pk, Booking.Status.NO_SHOW)))
+        self.assertContains(response, "Đánh dấu không đến")
+        self.assertNotContains(response, f'href="{reverse("bookings:transition", args=(overdue.pk, Booking.Status.SEATED))}"')
+
+    def test_expired_online_booking_links_to_online_cancellation_and_no_show_workflow(self):
+        now = timezone.now()
+        booking = Booking.objects.create(
+            customer=self.customer, table=self.table, customer_name="Khách đặt online",
+            customer_phone=self.customer.phone, party_size=2,
+            starts_at=now - timedelta(days=1), ends_at=now - timedelta(hours=22),
+            status=Booking.Status.CONFIRMED,
+        )
+        reservation = Reservation.objects.create(
+            source_digest="a" * 64, booking=booking, mode=Reservation.Mode.TABLE,
+            status=Reservation.Status.CONFIRMED, full_name=booking.customer_name,
+            phone=booking.customer_phone, party_size=booking.party_size,
+            starts_at=booking.starts_at,
+        )
+        manage_url = reverse("online_reservations:manage_detail", args=(reservation.pk,))
+        self.client.force_login(self.manager)
+
+        list_response = self.client.get(reverse("bookings:list"))
+        detail_response = self.client.get(booking.get_absolute_url())
+
+        self.assertContains(list_response, manage_url)
+        self.assertContains(list_response, "Hủy / ghi nhận không đến")
+        self.assertContains(detail_response, manage_url)
+        self.assertContains(detail_response, "Hủy / đánh dấu khách không đến")
 
     def test_capacity_period_past_and_missing_customer_validation(self):
         invalid = [

@@ -158,3 +158,21 @@
 @media(max-width:389.98px){
   .sales-order-panel .order-line{grid-template-columns:82px minmax(0,1fr)!important;gap:.65rem!important}.order-line-image{width:82px!important;height:82px!important}.item-status{max-width:96px}.order-qty-stepper{grid-template-columns:36px 40px 36px!important}.customer-summary{grid-template-columns:38px minmax(0,1fr)!important}.mobile-estimate-print{grid-column:1/-1;justify-content:center;width:100%}
 }
+
+.table-tile.is-occupied {
+    border-color: rgba(245, 158, 11, .68);
+    background: linear-gradient(145deg, #fffbeb, var(--bs-body-bg));
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, .12), 0 0 18px rgba(245, 158, 11, .2);
+}
+.table-tile.is-occupied .table-status-dot {
+    background: #f59e0b;
+    box-shadow: 0 0 0 5px rgba(245, 158, 11, .18);
+}
+.table-legend .is-occupied { background: #f59e0b; }
+@media(prefers-reduced-motion:no-preference) {
+    .table-tile.is-occupied .table-status-dot { animation: occupied-tile-pulse 2s ease-in-out infinite; }
+    @keyframes occupied-tile-pulse {
+        0%, 100% { box-shadow: 0 0 0 4px rgba(245, 158, 11, .2); }
+        50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, .05); }
+    }
+}

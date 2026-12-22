@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Bàn · QLNH{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/seating.css' %}?v=7">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/seating.css' %}?v=8">{% endblock %}
 {% block content %}
 <section class="container-fluid px-3 px-md-4 pb-5" data-mobile-table-page data-table-live {% if mobile_tables_url %}data-canonical-mobile-tables="{{ mobile_tables_url }}"{% endif %}>
     <header class="mobile-table-appbar"><a href="{% url 'accounts:workspace' %}" aria-label="Quay lại">‹</a><div><h1>Khu vực bàn</h1><p>{{ page_obj.paginator.count }} bàn đang hiển thị</p></div><button type="button" data-mobile-table-filter aria-label="Mở bộ lọc">☷</button></header>

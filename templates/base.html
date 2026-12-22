@@ -15,9 +15,9 @@
     <link rel="stylesheet" href="{% static 'css/notifications.css' %}?v=1">
     <link rel="stylesheet" href="{% static 'css/menu-recommendations.css' %}?v=3">
     {% block extra_css %}{% endblock %}
-    <link rel="stylesheet" href="{% static 'css/staff-mobile-theme.css' %}?v=5" media="(max-width: 767.98px)">
+    <link rel="stylesheet" href="{% static 'css/staff-mobile-theme.css' %}?v=6" media="(max-width: 767.98px)">
     <link rel="stylesheet" href="{% static 'css/mobile.css' %}?v=3" media="(max-width: 767.98px)">
-    <link rel="stylesheet" href="{% static 'css/staff-mobile-system.css' %}?v=5" media="(max-width: 767.98px)">
+    <link rel="stylesheet" href="{% static 'css/staff-mobile-system.css' %}?v=6" media="(max-width: 767.98px)">
     {% if mobile_tables_url %}<script>if (matchMedia('(max-width: 767.98px)').matches && new URLSearchParams(location.search).get('desktop') !== '1') location.replace('{{ mobile_tables_url|escapejs }}');</script>{% endif %}
     <link rel="stylesheet" href="{% static 'css/brand-logo.css' %}">
 </head>

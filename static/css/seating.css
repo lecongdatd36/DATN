@@ -320,3 +320,35 @@
     .table-code { font-size: 1rem; }
     .mobile-table-totals div { padding-inline: .3rem; }
 }
+
+.table-summary-strip .is-occupied strong,
+.table-state-occupied .table-state-copy strong { color: #b45309; }
+.legend-dot.is-occupied { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, .2); }
+.dining-table-card.table-state-occupied {
+    border: 1px solid rgba(245, 158, 11, .7) !important;
+    background: linear-gradient(155deg, color-mix(in srgb, var(--app-surface) 86%, #fef3c7), var(--app-surface)) !important;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, .12), 0 10px 28px rgba(217, 119, 6, .2), 0 0 24px rgba(251, 191, 36, .16) !important;
+}
+.dining-table-card.table-state-occupied::before { background: #f59e0b; }
+.dining-table-card.table-state-occupied::after { background: rgba(245, 158, 11, .18); }
+.table-state-occupied .table-mini-icon,
+.table-state-occupied .table-visual { color: #b45309; background: rgba(245, 158, 11, .18); }
+.table-state-occupied .table-status-pill { color: #92400e; background: #fef3c7; }
+.table-state-occupied .table-glow { background: radial-gradient(circle, rgba(245, 158, 11, .3), transparent 68%); }
+.occupied-pulse { background: #f59e0b; box-shadow: 0 0 0 5px rgba(245, 158, 11, .2); }
+.table-summary-strip a.is-occupied::before,
+.mobile-table-totals span.is-occupied { background: #f59e0b; }
+
+[data-theme="dark"] .dining-table-card.table-state-occupied {
+    border-color: rgba(251, 191, 36, .6);
+    background: linear-gradient(145deg, rgba(245, 158, 11, .18), var(--app-surface));
+}
+[data-theme="dark"] .table-state-occupied .table-state-copy strong { color: #fcd34d; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .table-state-occupied .occupied-pulse { animation: occupied-pulse 2s ease-in-out infinite; }
+    @keyframes occupied-pulse {
+        0%, 100% { box-shadow: 0 0 0 4px rgba(245, 158, 11, .2); }
+        50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, .05); }
+    }
+}
