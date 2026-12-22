@@ -56,7 +56,19 @@
                 {% else %}<div class="customer-empty-state"><strong>{% translate "Menu đang được cập nhật." %}</strong><p>{% translate "Vui lòng thử lại sau ít phút." %}</p></div>{% endif %}
                 <div class="customer-qr-search-empty" data-qr-search-empty hidden><strong>{% translate "Không tìm thấy món phù hợp." %}</strong><p>{% translate "Thử nhập tên món khác hoặc xóa nội dung tìm kiếm." %}</p></div>
             </div>
-            <aside class="customer-qr-cart" data-qr-cart-panel aria-labelledby="qr-cart-title"><div class="customer-qr-cart-header"><div><span class="customer-section-label">{% translate "Lượt gọi món" %}</span><h2 id="qr-cart-title">{% translate "Giỏ hàng" %} <span data-qr-count>0</span></h2></div><button class="customer-qr-cart-close" type="button" data-qr-cart-close aria-label="{% translate "Đóng giỏ hàng" %}">×</button></div><div class="customer-qr-cart-items" data-qr-items><p class="customer-qr-cart-empty">{% translate "Chưa có món trong giỏ." %}</p></div>{% include 'includes/menu_recommendations.html' with recommendation_mode='qr' %}<div class="customer-qr-cart-footer"><div><span>{% translate "Tạm tính" %}</span><strong data-qr-total>{% translate "0đ" %}</strong></div><button class="customer-button" type="button" data-qr-submit data-order-ready="{{ order_ready|yesno:'true,false'|public_text }}" data-endpoint="{% url 'customer_portal:qr_request' qr_token.token %}" disabled>{% if order_ready %}{% translate "Gửi yêu cầu gọi món" %}{% else %}{% translate "Chờ nhân viên nhận bàn" %}{% endif %}</button><p class="customer-qr-submit-status" data-qr-submit-status role="status" aria-live="polite" hidden></p><small>{% if order_ready %}{% translate "Nhân viên sẽ xác nhận trước khi món được gửi bếp." %}{% else %}{% translate "Giỏ hàng được giữ lại và sẽ mở gửi món ngay khi bàn được nhận." %}{% endif %}</small></div></aside>
+            <aside class="customer-qr-cart" data-qr-cart-panel aria-labelledby="qr-cart-title">
+                <div class="customer-qr-cart-header"><div><span class="customer-section-label">{% translate "Lượt gọi món" %}</span><h2 id="qr-cart-title">{% translate "Giỏ hàng" %} <span data-qr-count>0</span></h2></div><button class="customer-qr-cart-close" type="button" data-qr-cart-close aria-label="{% translate "Đóng giỏ hàng" %}">×</button></div>
+                <div class="customer-qr-cart-scroll">
+                    <div class="customer-qr-cart-items" data-qr-items><p class="customer-qr-cart-empty">{% translate "Chưa có món trong giỏ." %}</p></div>
+                    {% include 'includes/menu_recommendations.html' with recommendation_mode='qr' %}
+                </div>
+                <div class="customer-qr-cart-footer">
+                    <div><span>{% translate "Tạm tính" %}</span><strong data-qr-total>{% translate "0đ" %}</strong></div>
+                    <button class="customer-button" type="button" data-qr-submit data-order-ready="{{ order_ready|yesno:'true,false'|public_text }}" data-endpoint="{% url 'customer_portal:qr_request' qr_token.token %}" disabled>{% if order_ready %}{% translate "Gửi yêu cầu gọi món" %}{% else %}{% translate "Chờ nhân viên nhận bàn" %}{% endif %}</button>
+                    <p class="customer-qr-submit-status" data-qr-submit-status role="status" aria-live="polite" hidden></p>
+                    <small>{% if order_ready %}{% translate "Nhân viên sẽ xác nhận trước khi món được gửi bếp." %}{% else %}{% translate "Giỏ hàng được giữ lại và sẽ mở gửi món ngay khi bàn được nhận." %}{% endif %}</small>
+                </div>
+            </aside>
         </div>
         <button class="customer-qr-cart-bar" type="button" data-qr-cart-open><span>{% translate "Giỏ hàng ·" %} <strong data-qr-count>0</strong> {% translate "món" %}</span><strong data-qr-total>{% translate "0đ" %}</strong><span aria-hidden="true">↑</span></button>
         {% endif %}

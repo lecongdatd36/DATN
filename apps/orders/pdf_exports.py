@@ -71,7 +71,7 @@ def bill_report(context, request):
     if invoice:
         report.note(f"Thanh toán đủ: {moment(invoice.closed_at)}. Trạng thái: {invoice.get_status_display()}.")
     else:
-        report.note("PHIẾU TẠM TÍNH - KHÔNG PHẢI HÓA ĐƠN. Số tiền có thể thay đổi trước khi thanh toán.")
+        report.note("PHIẾU TẠM TÍNH. Số tiền có thể thay đổi trước khi thanh toán.")
     report.table("Chi tiết món", ["Món", "SL", "Đơn giá", "Thành tiền"],
                  [[f"{item.dish_name}\n{item.note}" if item.note else item.dish_name, number(item.quantity), money(item.unit_price), money(item.subtotal)] for item in order.items.all() if item.status != "CANCELLED"], widths=(3.5, .7, 1.4, 1.5), numeric=(1, 2, 3))
     if invoice:

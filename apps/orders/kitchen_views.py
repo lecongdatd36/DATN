@@ -2,7 +2,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import AccessMixin
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Q
 from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -96,11 +96,17 @@ class KitchenWorkspaceView(KitchenAccessMixin, TemplateView):
 
 class KitchenStateView(KitchenAccessMixin, View):
     def get(self, request):
-        queue = _queue_queryset()
+        statuses = (OrderItem.Status.PENDING, OrderItem.Status.COOKING, OrderItem.Status.READY)
+        # Read all queue counts and the latest change together instead of
+        # making a second round trip for the same queue.
+        stats = _queue_queryset().aggregate(
+            count=Count("pk"), latest=Max("updated_at"),
+            **{status: Count("pk", filter=Q(status=status)) for status in statuses},
+        )
         payload = {
             "ui_version": "kitchen-2026-10-09.1",
-            "counts": _queue_counts(),
-            "queue": queue.aggregate(count=Count("pk"), latest=Max("updated_at")),
+            "counts": {status: stats[status] for status in statuses},
+            "queue": {"count": stats["count"], "latest": stats["latest"]},
         }
         return conditional_json_response(request, payload)
 

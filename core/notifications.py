@@ -2,9 +2,11 @@
 
 from datetime import timedelta
 
-from django.db.models import Count, F
+from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
+
+from core.query_stats import queryset_counts
 
 from apps.bookings.models import Booking, BookingSettings
 from apps.inventory.models import Ingredient
@@ -28,14 +30,39 @@ def notification_snapshot(access, *, mobile=False):
     entries = []
     now = timezone.now()
     active = (Order.Status.OPEN, Order.Status.IN_PROGRESS)
-    item_statuses = []
+    queries = {}
     if access['can_view_orders'] and access['can_manage_orders']:
-        item_statuses.append(OrderItem.Status.READY)
+        queries["ready"] = OrderItem.objects.filter(order__status__in=active, status=OrderItem.Status.READY)
+        queries["checkins"] = QRCheckInRequest.objects.filter(
+            status=QRCheckInRequest.Status.WAITING_CONFIRMATION, expires_at__gt=now,
+        )
+        queries["qr_orders"] = QROrderRequest.objects.filter(
+            status=QROrderRequest.Status.WAITING_CONFIRMATION, order__status__in=active,
+        )
+        queries["service"] = QRServiceRequest.objects.filter(
+            status=QRServiceRequest.Status.WAITING, order__status__in=active,
+        )
     if access['can_work_kitchen']:
-        item_statuses.append(OrderItem.Status.PENDING)
-    item_counts = dict(OrderItem.objects.filter(
-        order__status__in=active, status__in=item_statuses,
-    ).order_by().values('status').annotate(total=Count('pk')).values_list('status', 'total')) if item_statuses else {}
+        queries["kitchen"] = OrderItem.objects.filter(order__status__in=active, status=OrderItem.Status.PENDING)
+    if access["can_view_orders"] and access["can_collect_payments"]:
+        queries["payments"] = PaymentRequest.objects.filter(
+            status=PaymentRequest.Status.WAITING, order__status=Order.Status.PAYMENT_REQUESTED,
+        )
+    if access["can_view_inventory"]:
+        queries["inventory"] = Ingredient.objects.filter(
+            is_active=True, stock_quantity__lte=F("low_stock_threshold"),
+        )
+    if access["can_view_tables"] and (access["can_manage_orders"] or access["can_manage_seating"]):
+        queries["tables"] = DiningTable.objects.filter(
+            is_active=True, area__is_active=True, status=DiningTable.Status.CLEANING,
+        )
+    if access["can_view_bookings"]:
+        grace = BookingSettings.objects.values_list("no_show_grace_minutes", flat=True).get(pk=1)
+        cutoff = now - timedelta(minutes=grace)
+        queries["bookings"] = Booking.objects.filter(
+            is_walk_in=False, status=Booking.Status.PENDING, ends_at__gt=now, starts_at__gt=cutoff,
+        )
+    totals = queryset_counts(queries)
 
     def add(key, group, label, count, url):
         if mobile:
@@ -47,40 +74,28 @@ def notification_snapshot(access, *, mobile=False):
         counts[group] += count
 
     if access["can_view_bookings"]:
-        add("bookings", "bookings", "Đặt bàn chờ xác nhận", pending_booking_requests().count(), reverse("bookings:list") + "?status=PENDING")
+        add("bookings", "bookings", "Đặt bàn chờ xác nhận", totals["bookings"], reverse("bookings:list") + "?status=PENDING")
 
     if access["can_view_orders"] and access["can_manage_orders"]:
         tasks_url = reverse("sales:mobile") + "?page=tasks"
-        add("checkins", "sales", "Khách chờ nhận bàn QR", QRCheckInRequest.objects.filter(
-            status=QRCheckInRequest.Status.WAITING_CONFIRMATION, expires_at__gt=now,
-        ).count(), tasks_url + "#m-requests")
-        add("qr_orders", "sales", "Gọi món QR chờ duyệt", QROrderRequest.objects.filter(
-            status=QROrderRequest.Status.WAITING_CONFIRMATION, order__status__in=active,
-        ).count(), tasks_url + "#m-requests")
-        add("service", "sales", "Yêu cầu phục vụ", QRServiceRequest.objects.filter(
-            status=QRServiceRequest.Status.WAITING, order__status__in=active,
-        ).count(), tasks_url + "#m-requests")
-        add("ready", "sales", "Món chờ mang ra", item_counts.get(OrderItem.Status.READY, 0), tasks_url + "#m-ready")
+        add("checkins", "sales", "Khách chờ nhận bàn QR", totals["checkins"], tasks_url + "#m-requests")
+        add("qr_orders", "sales", "Gọi món QR chờ duyệt", totals["qr_orders"], tasks_url + "#m-requests")
+        add("service", "sales", "Yêu cầu phục vụ", totals["service"], tasks_url + "#m-requests")
+        add("ready", "sales", "Món chờ mang ra", totals["ready"], tasks_url + "#m-ready")
     counts["tasks"] = counts["sales"]
 
     if access["can_view_orders"] and access["can_collect_payments"]:
-        add("payments", "payments", "Yêu cầu thanh toán", PaymentRequest.objects.filter(
-            status=PaymentRequest.Status.WAITING, order__status=Order.Status.PAYMENT_REQUESTED,
-        ).count(), reverse("sales:mobile") + "?page=tasks#m-payments")
+        add("payments", "payments", "Yêu cầu thanh toán", totals["payments"], reverse("sales:mobile") + "?page=tasks#m-payments")
         counts["sales"] += counts["payments"]
 
     if access["can_work_kitchen"]:
-        add("kitchen", "kitchen", "Món chờ bếp chế biến", item_counts.get(OrderItem.Status.PENDING, 0), reverse("kitchen:workspace") + "#pending")
+        add("kitchen", "kitchen", "Món chờ bếp chế biến", totals["kitchen"], reverse("kitchen:workspace") + "#pending")
 
     if access["can_view_inventory"]:
-        add("inventory", "inventory", "Nguyên liệu sắp hết", Ingredient.objects.filter(
-            is_active=True, stock_quantity__lte=F("low_stock_threshold"),
-        ).count(), reverse("inventory:workspace") + "?low_stock=on")
+        add("inventory", "inventory", "Nguyên liệu sắp hết", totals["inventory"], reverse("inventory:workspace") + "?low_stock=on")
 
     if access["can_view_tables"] and (access["can_manage_orders"] or access["can_manage_seating"]):
-        add("tables", "tables", "Bàn cần dọn", DiningTable.objects.filter(
-            is_active=True, area__is_active=True, status=DiningTable.Status.CLEANING,
-        ).count(), reverse("seating:table_list") + "?status=cleaning")
+        add("tables", "tables", "Bàn cần dọn", totals["tables"], reverse("seating:table_list") + "?status=cleaning")
 
     counts["total"] = sum(entry["count"] for entry in entries)
     return {"counts": counts, "entries": entries}

@@ -7,7 +7,7 @@ from django.core.exceptions import ImproperlyConfigured, PermissionDenied, Valid
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Count, Exists, Max, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Exists, OuterRef, Prefetch, Q, Subquery
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -26,6 +26,7 @@ from apps.seating.models import Area, DiningTable
 from core.http import conditional_json_response
 from core.permissions import can_manage_accounts
 from core.pdf import PDFExportMixin
+from core.query_stats import queryset_summaries
 from .forms import PromotionCodeForm
 from .models import (
     Invoice, OnlinePayment, Order, OrderItem, PaymentRequest, PromotionCode, ZaloPayTransaction,
@@ -44,10 +45,6 @@ def _error_text(error):
     if hasattr(error, "message_dict"):
         return " ".join(message for values in error.message_dict.values() for message in values)
     return " ".join(error.messages)
-
-
-def _state_summary(queryset, timestamp_field):
-    return queryset.aggregate(count=Count("pk"), latest=Max(timestamp_field))
 
 
 def _run_polling_maintenance():
@@ -218,28 +215,28 @@ class SalesStateView(SalesAccessMixin, View):
     def get(self, request):
         _run_polling_maintenance()
         active_statuses = (Order.Status.OPEN, Order.Status.IN_PROGRESS, Order.Status.PAYMENT_REQUESTED)
-        payload = {
-            "ui_version": "staff-pos-2026-10-09.1",
-            "tables": _state_summary(DiningTable.objects.filter(is_active=True), "updated_at"),
-            "orders": _state_summary(Order.objects.filter(status__in=active_statuses), "updated_at"),
-            "items": _state_summary(OrderItem.objects.filter(order__status__in=active_statuses), "updated_at"),
-            "payment_requests": _state_summary(
+        payload = queryset_summaries({
+            "tables": (DiningTable.objects.filter(is_active=True), "updated_at"),
+            "orders": (Order.objects.filter(status__in=active_statuses), "updated_at"),
+            "items": (OrderItem.objects.filter(order__status__in=active_statuses), "updated_at"),
+            "payment_requests": (
                 PaymentRequest.objects.filter(status=PaymentRequest.Status.WAITING), "requested_at"
             ),
-            "qr_check_ins": _state_summary(
+            "qr_check_ins": (
                 QRCheckInRequest.objects.filter(status=QRCheckInRequest.Status.WAITING_CONFIRMATION), "created_at"
             ),
-            "qr_orders": _state_summary(
+            "qr_orders": (
                 QROrderRequest.objects.filter(status=QROrderRequest.Status.WAITING_CONFIRMATION), "created_at"
             ),
-            "qr_service_requests": _state_summary(
+            "qr_service_requests": (
                 QRServiceRequest.objects.filter(
                     status=QRServiceRequest.Status.WAITING,
                     order__status__in=(Order.Status.OPEN, Order.Status.IN_PROGRESS),
                 ),
                 "created_at",
             ),
-        }
+        })
+        payload["ui_version"] = "staff-pos-2026-10-09.1"
         return conditional_json_response(request, payload)
 
 

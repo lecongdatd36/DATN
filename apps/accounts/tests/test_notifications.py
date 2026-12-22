@@ -78,11 +78,11 @@ class NotificationTests(TestCase):
         QRCheckInRequest.objects.filter(pk=self.checkin.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
         self.assertEqual(self.state().json()["counts"]["sales"], 4)
 
-    def test_full_notification_snapshot_uses_nine_database_round_trips(self):
+    def test_full_notification_snapshot_uses_two_database_round_trips(self):
         request = RequestFactory().get('/')
         request.user = self.manager
         access = access_policy(request)['access']
-        with self.assertNumQueries(9):
+        with self.assertNumQueries(2):
             snapshot = notification_snapshot(access)
         self.assertEqual(snapshot['counts']['tasks'], 4)
         self.assertEqual(snapshot['counts']['kitchen'], 1)

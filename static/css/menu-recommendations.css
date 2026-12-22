@@ -7,7 +7,7 @@
 .menu-recommendation-card button{align-self:flex-start;min-height:40px;margin-top:auto;padding:7px 12px;border:1px solid #2563eb;border-radius:8px;background:#2563eb;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .menu-recommendation-card button:disabled{opacity:.5;cursor:default}
 .m-menu-content>.menu-recommendations{margin:0 0 14px}.sales-panel>.menu-recommendations{margin:12px}
-.customer-qr-cart>.menu-recommendations{margin:0 16px 16px}.customer-qr-cart .menu-recommendations-items{grid-template-columns:1fr}
+.customer-qr-cart-scroll>.menu-recommendations{margin:0 16px 16px}.customer-qr-cart .menu-recommendations-items{grid-template-columns:1fr}
 @media(max-width:575.98px){.menu-recommendations{padding:12px}.menu-recommendations-items{grid-template-columns:1fr}.menu-recommendation-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}.menu-recommendation-card strong{grid-column:1}.menu-recommendation-card small{grid-column:1}.menu-recommendation-card button{grid-column:2;grid-row:1/3;align-self:center;margin:0}}
 
 /* POS suggestions are on demand and never change the menu's scroll geometry. */
