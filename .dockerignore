@@ -11,12 +11,18 @@ __pycache__
 .env.*
 !.env.example
 artifacts
+notebooks
 .vscode
 .idea
 *.log
 *.dump
+*.ipynb
+*.pdf
+*.docx
+node_modules
 staticfiles
 media
 .coverage
 htmlcov
+deploy/oci/.env.example
 

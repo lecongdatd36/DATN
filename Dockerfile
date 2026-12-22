@@ -9,6 +9,7 @@ WORKDIR /app
 # Cài đặt các gói hệ thống cần thiết cho PostgreSQL driver và Pillow
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
+    bash \
     libpq-dev \
     libltdl7 \
     libkrb5-3 \
@@ -25,7 +26,19 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Sao chép mã nguồn dự án
 COPY . /app/
 
+# Build static assets without using production credentials or the SQL Server.
+RUN RENDER=true \
+    SECRET_KEY=static-build-only \
+    DATABASE_URL=sqlite:////tmp/static-build.sqlite3 \
+    DJANGO_SETTINGS_MODULE=QLNH.settings \
+    python scripts/compile_translations.py && \
+    RENDER=true \
+    SECRET_KEY=static-build-only \
+    DATABASE_URL=sqlite:////tmp/static-build.sqlite3 \
+    DJANGO_SETTINGS_MODULE=QLNH.settings \
+    python manage.py collectstatic --no-input
+
 EXPOSE 8000
 
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+CMD ["bash", "start.sh"]
 
