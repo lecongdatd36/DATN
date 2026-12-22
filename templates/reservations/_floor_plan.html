@@ -1,0 +1,12 @@
+{% load i18n %}
+<section class="or-floor-plan" aria-labelledby="floor-plan-heading">
+    <div class="or-plan-panel-heading"><div><h2 id="floor-plan-heading">{% translate "Sơ đồ nhà hàng" %}</h2><p>{% translate "Chọn tầng và bàn phù hợp cho cuộc hẹn của bạn." %}</p></div><span class="or-plan-live"><i aria-hidden="true"></i>{% translate "Cập nhật trực tiếp" %}</span></div>
+    <div class="or-plan-level-picker"><label for="reservation-floor-select">{% translate "Chọn tầng" %}</label><select id="reservation-floor-select" class="or-plan-floors" data-plan-floors aria-label="{% translate 'Chọn tầng' %}"></select></div>
+    <div class="or-plan-map-tools">
+        <div class="or-plan-legend"><span class="is-free">{% translate "Còn trống" %}</span><span class="is-selected">{% translate "Đang chọn" %}</span><span class="is-busy">{% translate "Đã đặt / tạm khóa" %}</span><span class="is-small">{% translate "Không đủ chỗ" %}</span></div>
+        <div class="or-plan-zoom" role="group" aria-label="{% translate 'Kích thước sơ đồ' %}"><button type="button" data-plan-zoom="out" aria-label="{% translate 'Thu nhỏ' %}">−</button><button type="button" data-plan-zoom="fit" aria-label="{% translate 'Vừa màn hình' %}"><span data-zoom-label>100%</span></button><button type="button" data-plan-zoom="in" aria-label="{% translate 'Phóng to' %}">+</button></div>
+    </div>
+    <div data-plan-areas class="or-plan-canvas"></div>
+    <div class="or-plan-bottom"><p data-plan-status role="status" aria-live="polite">{% translate "Đang tải sơ đồ nhà hàng…" %}</p><span>{% translate "Bấm vào bàn để chọn · Phóng to để xem rõ hơn" %}</span></div>
+    <noscript><p class="or-alert">{% translate "Chọn bàn từ danh sách bên cạnh. Bật JavaScript để xem sơ đồ và bàn còn trống." %}</p></noscript>
+</section>

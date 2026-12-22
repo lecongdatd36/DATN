@@ -146,7 +146,7 @@ def hold_table(reservation, already_funded=False):
         raise ValidationError(_("Không còn đủ thời gian trả cọc và chuẩn bị. Nhà hàng cần chốt lại giờ mới."))
     booking = create_public_booking(full_name=reservation.full_name, phone=reservation.phone, starts_at=reservation.starts_at,
         party_size=reservation.party_size, area_id=reservation.area_id, duration_minutes=reservation.duration_minutes, note=reservation.note,
-        apply_deposit_policy=False)
+        apply_deposit_policy=False, table_id=reservation.preferred_table_id)
     reservation.booking = booking
     reservation.status = "WAITING"
     reservation.hold_expires_at = min(now+timedelta(minutes=reservation.policy_snapshot["hold_minutes"]),reservation.starts_at)
@@ -188,7 +188,7 @@ def expire_holds(*, now=None):
 
 
 @transaction.atomic
-def create_request(*, full_name, phone, starts_at, party_size, duration_minutes, mode, items, request_key, source_digest, area_id=None, note="", seating_need="STANDARD"):
+def create_request(*, full_name, phone, starts_at, party_size, duration_minutes, mode, items, request_key, source_digest, area_id=None, note="", seating_need="STANDARD", preferred_table_id=None):
     locks()
     expire_holds()
     existing = Reservation.objects.filter(request_key=request_key).first()
@@ -203,10 +203,17 @@ def create_request(*, full_name, phone, starts_at, party_size, duration_minutes,
         raise ValidationError(_("Yêu cầu món sẵn phải đặt trước ít nhất 60 phút và chờ nhà hàng xác nhận."))
     if len(note)>500:
         raise ValidationError(_("Ghi chú tối đa 500 ký tự."))
+    if preferred_table_id is not None:
+        from apps.bookings.selectors import recommended_tables
+        if seating_need != "STANDARD":
+            raise ValidationError(_("Yêu cầu ghép bàn hoặc phòng riêng cần nhà hàng bố trí, không chọn bàn cụ thể."))
+        candidates = recommended_tables(starts_at=starts_at, ends_at=planned_end(starts_at, duration_minutes), party_size=party_size, area_id=area_id)
+        if not any(candidate.table.pk == preferred_table_id for candidate in candidates):
+            raise ValidationError(_("Bàn bạn chọn không còn trống hoặc không phù hợp. Vui lòng quay lại chọn bàn khác."))
     reservation = Reservation.objects.create(full_name=name,phone=phone,starts_at=starts_at,party_size=party_size,
-        duration_minutes=duration_minutes,mode=mode,policy_snapshot=policy,request_key=request_key,source_digest=source_digest,area_id=area_id,note=note,seating_need=seating_need)
+        duration_minutes=duration_minutes,mode=mode,policy_snapshot=policy,request_key=request_key,source_digest=source_digest,area_id=area_id,note=note,seating_need=seating_need,preferred_table_id=preferred_table_id)
     capture_items(reservation,items)
-    reservation.requested_snapshot={"starts_at":starts_at.isoformat(),"items":items,"subtotal":str(reservation.subtotal)}
+    reservation.requested_snapshot={"starts_at":starts_at.isoformat(),"items":items,"subtotal":str(reservation.subtotal),"preferred_table_id":preferred_table_id}
     reservation.save()
     if mode=="TABLE" and seating_need=="STANDARD":
         hold_table(reservation)

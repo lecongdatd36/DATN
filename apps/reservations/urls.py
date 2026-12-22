@@ -1,11 +1,14 @@
 from django.urls import path
 from . import views
 from .storefront_cart import cart
+from .floor_plan import floor_plan
 
 app_name="online_reservations"
 urlpatterns=[
+    path("so-do-ban/",floor_plan,name="floor_plan"),
     path("gio-mon/",cart,name="cart"),
     path("",views.create,name="create"),
+    path("chon-ban/",views.select_table,name="select_table"),
     path("dat-mon-truoc-khong/",views.preorder_choice,name="choice"),
     path("dat-ban/",views.booking_details,{"flow":"table"},name="table"),
     path("dat-mon-truoc/",views.booking_details,{"flow":"preorder"},name="preorder"),

@@ -23,7 +23,9 @@
   document.addEventListener("notifications:updated", event => {
     const entries = event.detail.entries;
     const next = new Map(entries.map(entry => [entry.key, entry.count]));
-    const added = previous ? entries.filter(entry => previous.has(entry.key) && entry.count > previous.get(entry.key)) : [];
+    const added = previous
+      ? entries.filter(entry => previous.has(entry.key) && entry.count > previous.get(entry.key))
+      : entries.filter(entry => entry.key === "late_arrivals" && entry.count > 0);
     previous = next;
     if (!added.length || document.hidden) return;
     const item = added.find(entry => entry.key === "payments") || added[0];
@@ -33,7 +35,7 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(hideToast, 6000);
     }
-    window.QLNHAudio?.play(item.key === "payments" ? "payment" : item.key === "ready" ? "ready" : ["qr_orders", "kitchen"].includes(item.key) ? "order" : "service");
+    window.QLNHAudio?.play(item.key === "payments" ? "payment" : item.key === "ready" ? "ready" : item.key === "late_arrivals" ? "call" : ["qr_orders", "kitchen"].includes(item.key) ? "order" : "service");
   });
   document.addEventListener("notifications:status", event => {
     const state = event.detail;

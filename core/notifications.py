@@ -62,6 +62,11 @@ def notification_snapshot(access, *, mobile=False):
         queries["bookings"] = Booking.objects.filter(
             is_walk_in=False, status=Booking.Status.PENDING, ends_at__gt=now, starts_at__gt=cutoff,
         )
+        if access["can_manage_bookings"]:
+            queries["late_arrivals"] = Booking.objects.filter(
+                is_walk_in=False, status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED),
+                starts_at__lte=cutoff, ends_at__gt=now,
+            )
     totals = queryset_counts(queries)
 
     def add(key, group, label, count, url):
@@ -75,6 +80,11 @@ def notification_snapshot(access, *, mobile=False):
 
     if access["can_view_bookings"]:
         add("bookings", "bookings", "Đặt bàn chờ xác nhận", totals["bookings"], reverse("bookings:list") + "?status=PENDING")
+        if access["can_manage_bookings"]:
+            add(
+                "late_arrivals", "bookings", "Khách quá giờ hẹn — cần gọi xác nhận",
+                totals["late_arrivals"], reverse("bookings:list") + "?late_arrival=1",
+            )
 
     if access["can_view_orders"] and access["can_manage_orders"]:
         tasks_url = reverse("sales:mobile") + "?page=tasks"

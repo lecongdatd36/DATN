@@ -8,6 +8,8 @@ from django.db.models.functions import Lower
 
 class Area(models.Model):
     name = models.CharField("Tên khu vực", max_length=100)
+    floor = models.PositiveSmallIntegerField("Tầng", default=0, validators=[MaxValueValidator(99)], help_text="0 là tầng trệt; 1, 2… là các tầng phía trên.")
+    window_side = models.CharField("Phía có cửa sổ trên sơ đồ", max_length=6, blank=True, choices=[("", "Chưa cấu hình"), ("left", "Bên trái"), ("right", "Bên phải"), ("top", "Phía trên")])
     is_active = models.BooleanField("Đang sử dụng", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -26,6 +28,15 @@ class Area(models.Model):
 
 
 class DiningTable(models.Model):
+    class Position(models.TextChoices):
+        UNSPECIFIED = "UNSPECIFIED", "Chưa mô tả vị trí"
+        WINDOW = "WINDOW", "Cạnh cửa sổ"
+        CENTER = "CENTER", "Trung tâm"
+        WALL = "WALL", "Sát tường"
+        ENTRANCE = "ENTRANCE", "Gần lối vào"
+        PRIVATE = "PRIVATE", "Góc riêng tư"
+        OUTDOOR = "OUTDOOR", "Ngoài trời"
+
     class Status(models.TextChoices):
         AVAILABLE = "AVAILABLE", "Trống"
         RESERVED = "RESERVED", "Đã đặt"
@@ -40,6 +51,9 @@ class DiningTable(models.Model):
     area = models.ForeignKey(Area, on_delete=models.PROTECT, related_name="tables", verbose_name="Khu vực")
     name = models.CharField("Tên bàn", max_length=100, blank=True)
     capacity = models.PositiveSmallIntegerField("Số chỗ ngồi", validators=[MinValueValidator(1), MaxValueValidator(100)])
+    position = models.CharField("Vị trí bàn", max_length=12, choices=Position.choices, default=Position.UNSPECIFIED)
+    map_column = models.PositiveSmallIntegerField("Cột trên sơ đồ", null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(6)])
+    map_row = models.PositiveSmallIntegerField("Hàng trên sơ đồ", null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(12)])
     status = models.CharField("Trạng thái", max_length=12, choices=Status.choices, default=Status.AVAILABLE, db_index=True)
     is_active = models.BooleanField("Đang sử dụng", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -51,6 +65,7 @@ class DiningTable(models.Model):
         ordering = ("area__name", "code", "pk")
         permissions = [("manage_seating", "Quản lý khu vực và bàn")]
         constraints = [
+            models.CheckConstraint(condition=models.Q(map_column__isnull=True, map_row__isnull=True) | models.Q(map_column__isnull=False, map_row__isnull=False, map_column__gte=1, map_column__lte=6, map_row__gte=1, map_row__lte=12), name="seating_map_coordinates_valid"),
             models.CheckConstraint(condition=models.Q(capacity__gte=1, capacity__lte=100), name="seating_capacity_range"),
             models.CheckConstraint(condition=models.Q(code__regex=r"^[A-Z0-9][A-Z0-9_-]{0,19}$"), name="seating_code_canonical"),
             models.CheckConstraint(condition=models.Q(status__in=["AVAILABLE", "RESERVED", "OCCUPIED", "CLEANING"]), name="seating_table_valid_status"),
@@ -59,6 +74,20 @@ class DiningTable(models.Model):
     @property
     def table_code(self):
         return self.code
+
+    @property
+    def location_label(self):
+        floor = f"Tầng {self.area.floor}" if self.area.floor else "Tầng trệt"
+        return f"{floor} · {self.area.name} · {self.get_position_display()}"
+
+    def clean(self):
+        super().clean()
+        from django.core.exceptions import ValidationError
+        if (self.map_column is None) != (self.map_row is None):
+            raise ValidationError("Nhập cả hàng và cột để xác định vị trí bàn trên sơ đồ.")
+        if self.map_column is not None and self.area_id and self.is_active and DiningTable.objects.filter(
+                area_id=self.area_id, map_column=self.map_column, map_row=self.map_row, is_active=True).exclude(pk=self.pk).exists():
+            raise ValidationError("Vị trí này đã có bàn trong khu vực. Chọn hàng hoặc cột khác.")
 
     @property
     def is_available(self):

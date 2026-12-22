@@ -23,7 +23,7 @@ from .forms import (
 )
 from .models import Booking, BookingSettings, BookingSettingsLog
 from .permissions import has_booking_permission
-from .selectors import booking_list, overdue_bookings, next_booking, recommended_tables
+from .selectors import booking_list, overdue_bookings, next_booking, no_show_deadline, recommended_tables
 from .services import (
     TRANSITIONS, create_public_booking, expire_overdue_bookings, save_booking,
     transfer_table, transition_booking, update_booking_settings,
@@ -52,6 +52,7 @@ class BookingListView(BookingPermissionMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(filter_form=self.filter_form, query_string=filter_query_string(self.request.GET), **kwargs)
+        context["late_arrival_filter"] = self.filter_form.cleaned_data.get("late_arrival", False)
         context["overrun_alerts"] = list(overdue_bookings()[:10])
         for booking in context["overrun_alerts"]:
             booking.next_visit = next_booking(booking)
@@ -75,17 +76,22 @@ class BookingDetailView(BookingPermissionMixin, DetailView):
             order_finished = invoice is not None and invoice.status == Invoice.Status.PAID
         context["order_blocks_completion"] = not order_finished
         now = timezone.now()
+        can_update_booking = has_booking_permission(self.request.user, "manage_booking")
+        no_show_at = no_show_deadline(booking) if booking.status in (Booking.Status.PENDING, Booking.Status.CONFIRMED) else None
+        context["late_arrival"] = booking.status in (Booking.Status.PENDING, Booking.Status.CONFIRMED) and no_show_at is not None and now >= no_show_at and booking.ends_at > now
         context["overdue"] = booking.status == Booking.Status.SEATED and booking.ends_at <= now
         if context["overdue"]:
             context["next_visit"] = next_booking(booking)
         if booking.can_edit:
             context["overrunning_visit"] = overdue_bookings().filter(table_id=booking.table_id).exclude(pk=booking.pk).first()
         context["actions"] = []
-        if has_booking_permission(self.request.user, "manage_booking"):
+        if can_update_booking:
             for target in TRANSITIONS.get(booking.status, ()):
+                if hasattr(booking, "online_reservation") and target in (Booking.Status.CANCELLED, Booking.Status.NO_SHOW):
+                    continue
                 if target == Booking.Status.COMPLETED and context["order_blocks_completion"]:
                     continue
-                if target == Booking.Status.NO_SHOW and now < booking.starts_at:
+                if target == Booking.Status.NO_SHOW and no_show_at is not None and now < no_show_at:
                     continue
                 if target == Booking.Status.SEATED and (now >= booking.ends_at or (now < booking.starts_at and timezone.localdate(now) != timezone.localdate(booking.starts_at))):
                     continue

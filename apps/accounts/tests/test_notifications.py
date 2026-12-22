@@ -6,7 +6,7 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.bookings.models import Booking
+from apps.bookings.models import Booking, BookingSettings
 from apps.customers.models import Customer
 from apps.inventory.models import Ingredient
 from apps.menu.models import Category, Dish, Unit
@@ -37,7 +37,7 @@ class NotificationTests(TestCase):
             party_size=2, starts_at=now - timedelta(hours=3), ends_at=now - timedelta(hours=1),
         )
         # The arrival grace period may end before the planned visit ends.
-        Booking.objects.create(
+        cls.late_booking = Booking.objects.create(
             customer=cls.customer, table=cls.table, customer_name=cls.customer.full_name,
             party_size=2, starts_at=now - timedelta(hours=1), ends_at=now + timedelta(hours=1),
         )
@@ -72,8 +72,8 @@ class NotificationTests(TestCase):
         response = self.state()
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["counts"], {
-            "bookings": 1, "sales": 5, "tasks": 4, "payments": 1,
-            "kitchen": 1, "inventory": 1, "tables": 1, "total": 9,
+            "bookings": 2, "sales": 5, "tasks": 4, "payments": 1,
+            "kitchen": 1, "inventory": 1, "tables": 1, "total": 10,
         })
         QRCheckInRequest.objects.filter(pk=self.checkin.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
         self.assertEqual(self.state().json()["counts"]["sales"], 4)
@@ -92,6 +92,7 @@ class NotificationTests(TestCase):
         unchanged = self.state(HTTP_IF_NONE_MATCH=response["ETag"])
         self.assertEqual(unchanged.status_code, 304)
         Booking.objects.filter(pk=self.booking.pk).update(status=Booking.Status.CONFIRMED)
+        Booking.objects.filter(pk=self.late_booking.pk).update(status=Booking.Status.NO_SHOW)
         QRCheckInRequest.objects.filter(pk=self.checkin.pk).update(status=QRCheckInRequest.Status.CONFIRMED)
         QROrderRequest.objects.filter(pk=self.qr_order.pk).update(status=QROrderRequest.Status.CONFIRMED)
         QRServiceRequest.objects.filter(pk=self.service.pk).update(status=QRServiceRequest.Status.COMPLETED)
@@ -162,3 +163,22 @@ class NotificationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, booking.booking_code)
         self.assertContains(response, "Future notification guest")
+
+    def test_late_arrival_alert_is_audible_manager_work_and_has_a_filtered_link(self):
+        grace = BookingSettings.objects.get(pk=1).no_show_grace_minutes
+        starts_at = timezone.now() - timedelta(minutes=grace + 1)
+        booking = Booking.objects.create(
+            customer=self.customer, table=self.table, customer_name="Late arrival customer",
+            customer_phone=self.customer.phone, party_size=2, starts_at=starts_at,
+            ends_at=starts_at + timedelta(hours=2), status=Booking.Status.CONFIRMED,
+        )
+
+        payload = self.state().json()
+        entry = next(row for row in payload["entries"] if row["key"] == "late_arrivals")
+        self.assertEqual(entry["count"], 2)
+        self.assertEqual(entry["url"], reverse("bookings:list") + "?late_arrival=1")
+        self.assertEqual(payload["counts"]["bookings"], 3)
+
+        limited_payload = self.state(self.limited).json()
+        self.assertNotIn("late_arrivals", {row["key"] for row in limited_payload["entries"]})
+        self.assertEqual(booking.status, Booking.Status.CONFIRMED)

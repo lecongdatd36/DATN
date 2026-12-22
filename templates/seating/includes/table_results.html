@@ -39,6 +39,7 @@
             </div>
 
             <div class="table-facts">
+                <span>{{ table.get_position_display }}{% if table.map_row %} · Hàng {{ table.map_row }}, cột {{ table.map_column }}{% endif %}</span>
                 <span><svg class="app-icon" aria-hidden="true"><use href="#icon-customers"></use></svg>{{ table.current_visit_party_size|default:0 }}/{{ table.capacity }}</span>
                 {% if table.current_status == 'occupied' and table.current_visit_seated_at %}<span>◷ {{ table.current_visit_seated_at|timesince }}</span>{% else %}<span>{{ table.capacity }} chỗ</span>{% endif %}
             </div>

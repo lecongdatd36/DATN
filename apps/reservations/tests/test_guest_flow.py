@@ -24,6 +24,7 @@ class GuestReservationFlowTests(TestCase):
             "area": str(self.area.pk), "note": "Ghế trẻ em",
         })
         if response.status_code == 302:
+            self.client.post(reverse("online_reservations:select_table"), {})
             return self.client.post(reverse("online_reservations:choice"), {
                 "decision": "no" if flow == "table" else "yes", "mode": mode,
             })
@@ -38,6 +39,9 @@ class GuestReservationFlowTests(TestCase):
         self.assertNotContains(response, 'data-preorder-cart')
         self.assertContains(response, 'name="full_name"')
         self.assertNotContains(response, 'data-booking-choice')
+        self.assertNotContains(response, 'data-floor-plan-form')
+        self.assertNotContains(response, 'name="preferred_table"')
+        self.assertNotContains(response, 'name="area"')
 
     def test_homepage_shortcut_prefills_without_creating_or_holding_a_reservation(self):
         arrival=timezone.localtime(self.arrival)
@@ -69,7 +73,10 @@ class GuestReservationFlowTests(TestCase):
             "phone": "0912345688", "starts_at": self.arrival.strftime("%Y-%m-%dT%H:%M"),
             "party_size": "4", "duration_minutes": "120",
         })
-        self.assertRedirects(response, reverse("online_reservations:choice"))
+        self.assertRedirects(response, reverse("online_reservations:select_table"))
+        for route in ("choice", "menu", "review"):
+            self.assertRedirects(self.client.get(reverse("online_reservations:"+route)), reverse("online_reservations:select_table"))
+        self.assertRedirects(self.client.post(reverse("online_reservations:select_table"), {}), reverse("online_reservations:choice"))
         response = self.client.get(reverse("online_reservations:choice"))
         self.assertContains(response, "Bạn có muốn đặt món trước không?")
         self.assertContains(response, 'name="decision" value="yes"')
@@ -140,7 +147,7 @@ class GuestReservationFlowTests(TestCase):
         }), reverse("online_reservations:create"))
         response = self.client.get(reverse("online_reservations:create"))
         self.assertEqual(response.context["form"]["full_name"].value(), "Khách đặt bàn")
-        self.assertEqual(response.context["form"]["area"].value(), str(self.area.pk))
+        self.assertNotIn("area", response.context["form"].fields)
         self.details()
         response = self.client.get(reverse("online_reservations:menu"))
         self.assertEqual(response.context["form"][f"qty_{self.dish.pk}"].value(), "3")

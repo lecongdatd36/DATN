@@ -28,7 +28,7 @@ const create=async mode=>{
 await nav('/reservations/online/');
 await assert("!document.querySelector('[name^=qty_]')&&Boolean(document.querySelector('.or-booking-photo'))",'Booking must have a photo and separate dish selection');
 await js(`(()=>{const form=document.querySelector('#id_full_name').form;form.full_name.value='Khách thử trình duyệt ${mode}';form.phone.value='0912345688';form.starts_at.value=${JSON.stringify(config.arrival)};form.party_size.value='4';form.requestSubmit(form.querySelector('button[data-details-submit]'));})()`);
-await wait(()=>js("document.readyState==='complete'&&Boolean(document.querySelector('[data-preorder-question]'))"));
+await wait(()=>js("document.readyState==='complete'&&location.pathname.endsWith('/chon-ban/')"));await js("document.querySelector('[data-plan-auto]').click();document.querySelector('[data-table-submit]').click()");await wait(()=>js("document.readyState==='complete'&&Boolean(document.querySelector('[data-preorder-question]'))"));
 await js(`document.querySelector('[name=mode]').value=${JSON.stringify(mode)}`);await click('button[value=yes]');
 await wait(()=>js("document.readyState==='complete'&&location.pathname.endsWith('/chon-mon/')"));
 await assert("!document.querySelector('[name=full_name]')&&Boolean(document.querySelector('[data-preorder-cart]'))",'Menu must have its own cart UI');
@@ -57,7 +57,7 @@ await click(`[data-dish-id="${config.dish}"] button[data-quantity-delta="1"]`);a
 await js(`document.querySelector('[name="note_${config.dish}"]').value='Ít cay, không hành'`);
 await js("document.querySelector('button[value=back]').click()");await wait(()=>js("document.readyState==='complete'&&location.pathname==='/reservations/online/'"));
 await assert("document.querySelector('[name=full_name]').value==='Khách thử trình duyệt TABLE'",'Back should preserve details');
-await js("document.querySelector('button[data-details-submit]').click()");await wait(()=>js("document.readyState==='complete'&&Boolean(document.querySelector('[data-preorder-question]'))"));await click('button[value=yes]');await wait(()=>js("document.readyState==='complete'&&location.pathname.endsWith('/chon-mon/')"));
+await js("document.querySelector('button[data-details-submit]').click()");await wait(()=>js("document.readyState==='complete'&&location.pathname.endsWith('/chon-ban/')"));await js("document.querySelector('[data-plan-auto]').click();document.querySelector('[data-table-submit]').click()");await wait(()=>js("document.readyState==='complete'&&Boolean(document.querySelector('[data-preorder-question]'))"));await click('button[value=yes]');await wait(()=>js("document.readyState==='complete'&&location.pathname.endsWith('/chon-mon/')"));
 await assert(`document.querySelector('[name="qty_${config.dish}"]').value==='2'&&document.querySelector('[name="note_${config.dish}"]').value==='Ít cay, không hành'`,'Back should preserve cart and note');
 }
 await js("document.querySelector('button[value=review]').click()");await wait(()=>js("document.readyState==='complete'&&location.pathname.endsWith('/xac-nhan/')"));
@@ -73,7 +73,7 @@ await assert("Boolean(document.querySelector('[name=full_name]'))&&!document.que
 await assert("getComputedStyle(document.querySelector('.or-booking-content h2')).fontFamily.includes('Segoe UI')",'Booking headings must use a font with Vietnamese coverage');
 await metrics(1440,1050);await capture('guest-table-details-desktop');await metrics(390,844);await capture('guest-table-details-mobile');
 await js(`(()=>{const form=document.querySelector('#id_full_name').form;form.full_name.value='Khách chỉ đặt bàn';form.phone.value='0912345688';form.starts_at.value=${JSON.stringify(config.arrival)};form.party_size.value='4';form.requestSubmit(form.querySelector('[data-details-submit]'));})()`);
-await wait(()=>js("document.readyState==='complete'&&Boolean(document.querySelector('[data-preorder-question]'))"));
+await wait(()=>js("document.readyState==='complete'&&location.pathname.endsWith('/chon-ban/')"));await js("document.querySelector('[data-plan-auto]').click();document.querySelector('[data-table-submit]').click()");await wait(()=>js("document.readyState==='complete'&&Boolean(document.querySelector('[data-preorder-question]'))"));
 await metrics(1440,1050);await capture('guest-preorder-question-desktop');await metrics(390,844);await capture('guest-preorder-question-mobile');
 await assert("document.body.textContent.includes('Bạn có muốn đặt món trước không?')",'Ask about preorder only after entering booking details');
 await click('button[value=no]');

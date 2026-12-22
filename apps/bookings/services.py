@@ -1,4 +1,3 @@
-from core.db_locks import row_lock_options
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -39,7 +38,7 @@ def _reconcile_table_statuses(*, at, table_ids):
         Booking.objects.filter(
             table_id__in=table_ids,
             status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED),
-            starts_at__lte=at,
+            starts_at__lte=at, ends_at__gt=at,
         ).values_list("table_id", flat=True)
     )
     # Direct POS orders do not always have a Booking, but still occupy the table.
@@ -70,62 +69,30 @@ def _reconcile_table_statuses(*, at, table_ids):
 
 @transaction.atomic
 def expire_overdue_bookings(*, at=None):
-    """Mark unattended reservations as no-shows and reconcile their tables.
+    """Expire reservation holds and reconcile tables without deciding no-shows.
 
     The grace period is measured from the promised arrival time. The seating
     advisory lock keeps this sweep ordered with check-in, table opening and
     booking edits. This function also activates reservations whose start time
     has just arrived, so the persisted table state follows the actual clock.
+    A manager must contact the guest before marking a late booking as no-show.
     """
     lock_seating_schedule()
     now = at or timezone.now()
     from apps.reservations.services import expire_holds
-    expire_holds(now=now)
-    grace_minutes = BookingSettings.objects.only("no_show_grace_minutes").get(pk=1).no_show_grace_minutes
-    cutoff = now - timedelta(minutes=grace_minutes)
-    expired = list(
-        Booking.objects.select_for_update(**row_lock_options())
-        .filter(
-            status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED),
-            starts_at__lte=cutoff,
-        )
-        .filter(online_reservation__isnull=True)
-        .order_by("table_id", "pk")
-    )
-    for booking in expired:
-        booking.status = Booking.Status.NO_SHOW
-        booking.revision += 1
-        booking.updated_at = now
-    if expired:
-        Booking.objects.bulk_update(expired, ("status", "revision", "updated_at"))
+    expired_holds = expire_holds(now=now)
 
     active_table_ids = set(
         Booking.objects.filter(
-            status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED), starts_at__lte=now,
+            status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED),
+            starts_at__lte=now, ends_at__gt=now,
         ).values_list("table_id", flat=True)
     )
-    table_ids = active_table_ids | {booking.table_id for booking in expired} | set(
+    table_ids = active_table_ids | set(
         DiningTable.objects.filter(status=DiningTable.Status.RESERVED).values_list("pk", flat=True)
     )
-    table_codes = dict(DiningTable.objects.filter(pk__in=table_ids).values_list("pk", "code"))
-    if expired:
-        BookingActivityLog.objects.bulk_create(
-            [
-                BookingActivityLog(
-                    booking=booking,
-                    action="Tự động ghi nhận không đến",
-                    description=(
-                        f"Khách chưa được nhận bàn sau {grace_minutes} phút tính từ giờ hẹn; "
-                        f"bàn {table_codes.get(booking.table_id, booking.table_id)} được hệ thống giải phóng."
-                    ),
-                    performed_by=None,
-                    actor_snapshot="Hệ thống",
-                )
-                for booking in expired
-            ]
-        )
     _reconcile_table_statuses(at=now, table_ids=table_ids)
-    return len(expired)
+    return expired_holds
 
 
 def _lock_actor(actor, permission="manage_booking"):
@@ -249,7 +216,7 @@ def save_booking(*, actor, customer_phone, table_id, party_size, starts_at, ends
 
 
 @transaction.atomic
-def create_public_booking(*, full_name, phone, starts_at, party_size, area_id=None, duration_minutes=None, note="", seating_need="STANDARD", apply_deposit_policy=True):
+def create_public_booking(*, full_name, phone, starts_at, party_size, area_id=None, duration_minutes=None, note="", seating_need="STANDARD", apply_deposit_policy=True, table_id=None):
     """Create a pending booking from the anonymous customer web flow."""
     lock_seating_schedule()
     try:
@@ -283,8 +250,11 @@ def create_public_booking(*, full_name, phone, starts_at, party_size, area_id=No
     recommendations = recommended_tables(
         starts_at=starts_at, ends_at=ends_at, party_size=party_size, area_id=area_id,
     )
-    table = recommendations[0].table if recommendations else None
+    recommendation = next((row for row in recommendations if row.table.pk == table_id), None) if table_id is not None else (recommendations[0] if recommendations else None)
+    table = recommendation.table if recommendation else None
     if table is None:
+        if table_id is not None:
+            raise ValidationError("Bàn bạn chọn không còn trống hoặc không phù hợp. Vui lòng quay lại chọn bàn khác.")
         raise ValidationError({"starts_at": "Hiện không có bàn phù hợp trong thời gian này."})
     booking = Booking(
         customer=customer,
@@ -302,8 +272,7 @@ def create_public_booking(*, full_name, phone, starts_at, party_size, area_id=No
     _reconcile_table_statuses(at=timezone.now(), table_ids=(table.pk,))
     note = " ".join(note.split()) if isinstance(note, str) else ""
     description = _snapshot(booking) + (f" Ghi chú khách: {note}." if note else "")
-    recommendation = recommendations[0]
-    description += f" Đề xuất bàn hạng 1, điểm {recommendation.score}/100: {recommendation.reason}"
+    description += (" Khách chọn trực tiếp bàn này." if table_id is not None else f" Đề xuất bàn hạng 1, điểm {recommendation.score}/100: {recommendation.reason}")
     _log(None, booking, "Khách tạo đặt bàn online", description)
     if apply_deposit_policy:
         from apps.reservations.services import link_booking_deposit
@@ -390,8 +359,10 @@ def transition_booking(*, actor, booking_id, target, expected_status, expected_r
         if booking.seated_at and now < booking.seated_at:
             raise ValidationError("Giờ hoàn tất không thể trước giờ nhận khách.")
         booking.completed_at = now
-    elif target == Booking.Status.NO_SHOW and now < booking.starts_at:
-        raise ValidationError("Chỉ đánh dấu không đến từ giờ hẹn trở đi.")
+    elif target == Booking.Status.NO_SHOW:
+        from .selectors import no_show_deadline
+        if now < no_show_deadline(booking):
+            raise ValidationError("Chỉ đánh dấu không đến sau khi hết thời gian chờ khách đến.")
     before = booking.get_status_display()
     booking.status = target
     booking.revision += 1

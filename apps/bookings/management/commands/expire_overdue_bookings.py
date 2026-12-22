@@ -4,8 +4,10 @@ from apps.bookings.services import expire_overdue_bookings
 
 
 class Command(BaseCommand):
-    help = "Đánh dấu lịch quá thời gian chờ là không đến và đồng bộ trạng thái bàn."
+    help = "Giải phóng giữ chỗ hết hạn và đồng bộ bàn; đặt bàn trễ cần quản lý xác nhận."
 
     def handle(self, *args, **options):
-        expired_count = expire_overdue_bookings()
-        self.stdout.write(self.style.SUCCESS(f"Đã xử lý {expired_count} lịch không đến."))
+        expired_holds = expire_overdue_bookings()
+        self.stdout.write(self.style.SUCCESS(
+            f"Đã giải phóng {expired_holds} yêu cầu giữ chỗ hết hạn; khách đến trễ cần quản lý xác nhận."
+        ))

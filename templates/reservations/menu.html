@@ -1,7 +1,7 @@
 {% extends 'reservations/flow_base.html' %}{% load i18n customer_language %}{% load static menu_money l10n %}
 {% block title %}{% translate "Chọn món cho bàn · CƠM QUÊ" %}{% endblock %}
 {% block flow_content %}
-<header class="or-menu-heading"><div><p class="or-kicker">{% translate "BƯỚC 03 · THỰC ĐƠN CHO CUỘC HẸN" %}</p><h1>{% translate "Chọn vị ngon, hẹn bữa vui." %}</h1><p class="or-intro">{% if mode == 'READY' %}{% translate "Chọn món có thể chuẩn bị theo giờ. Nhà hàng sẽ gửi bạn bản chốt trước khi nhận cọc." %}{% else %}{% translate "Thêm món bạn thích vào giỏ. Nhà hàng sẽ chế biến khi bạn đến." %}{% endif %}</p></div><a class="or-cart-link" href="#reservation-cart">{% translate "Giỏ món" %} <span data-cart-count>0</span></a></header>
+<header class="or-menu-heading"><div><p class="or-kicker">{% translate "BƯỚC 04 · THỰC ĐƠN CHO CUỘC HẸN" %}</p><h1>{% translate "Chọn vị ngon, hẹn bữa vui." %}</h1><p class="or-intro">{% if mode == 'READY' %}{% translate "Chọn món có thể chuẩn bị theo giờ. Nhà hàng sẽ gửi bạn bản chốt trước khi nhận cọc." %}{% else %}{% translate "Thêm món bạn thích vào giỏ. Nhà hàng sẽ chế biến khi bạn đến." %}{% endif %}</p></div><a class="or-cart-link" href="#reservation-cart">{% translate "Giỏ món" %} <span data-cart-count>0</span></a></header>
 <form method="post" data-preorder-cart class="or-menu-form">
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="or-alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}

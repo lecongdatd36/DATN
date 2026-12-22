@@ -177,6 +177,7 @@ class TableFormView(AreaFormView):
         return save_table(
             actor=self.request.user, table_id=self.object.pk if self.object else None,
             code=data["code"], area_id=data["area"].pk, capacity=data["capacity"], is_active=data["is_active"],
+            position=data["position"], map_column=data["map_column"], map_row=data["map_row"],
         )
 
 

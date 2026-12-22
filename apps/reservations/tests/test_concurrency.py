@@ -46,3 +46,14 @@ class OnlineConcurrencyTests(TransactionTestCase):
         self.assertCountEqual(results,["00","02"])
         self.assertEqual(DepositPayment.objects.filter(status="PAID").count(),1)
         self.assertEqual(row.received,100000)
+
+    def test_two_guests_selecting_same_table_do_not_fall_back_to_other_free_table(self):
+        from apps.seating.models import DiningTable
+        DiningTable.objects.create(code="SPARE", area=self.area, capacity=8)
+        with self.at(self.now):
+            results=self.race(lambda index:self.create_row(preferred_table_id=self.table.pk).status)
+        self.assertCountEqual(results,["WAITING","rejected"])
+        self.assertEqual(Reservation.objects.count(),1)
+        row=Reservation.objects.get()
+        self.assertEqual(row.preferred_table_id,self.table.pk)
+        self.assertEqual(row.booking.table_id,self.table.pk)

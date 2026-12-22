@@ -3,7 +3,8 @@ from uuid import uuid4
 from django import forms
 from django.utils import timezone
 from apps.accounts.forms import BootstrapFormMixin
-from apps.bookings.forms import PublicReservationForm
+from apps.bookings.forms import PublicReservationForm, TableChoiceField
+from apps.seating.models import DiningTable
 from apps.menu.models import Dish
 from apps.menu.combos import combo_catalog, expand_selections
 from apps.customer_portal.localization import public_name
@@ -43,6 +44,7 @@ class ItemsMixin:
 
 
 class ReservationDetailsForm(PublicReservationForm):
+    preferred_table = TableChoiceField(label=_("Bàn bạn muốn ngồi"), queryset=DiningTable.objects.select_related("area").filter(is_active=True, area__is_active=True), required=False, empty_label=_("Để nhà hàng chọn bàn phù hợp"))
     mode=forms.ChoiceField(label=_("Cách chuẩn bị món"),choices=[(value,_(label)) for value,label in Reservation.Mode.choices])
     request_key=forms.UUIDField(widget=forms.HiddenInput,initial=uuid4)
 
@@ -54,9 +56,25 @@ class ReservationDetailsForm(PublicReservationForm):
 
     def clean(self):
         data=super().clean()
+        table=data.get("preferred_table")
+        if table:
+            if data.get("party_size") and table.capacity < data["party_size"]:
+                self.add_error("preferred_table", _("Bàn này không đủ chỗ cho số khách đã chọn."))
+            if data.get("area") and table.area_id != data["area"].pk:
+                self.add_error("preferred_table", _("Bàn không thuộc khu vực bạn chọn."))
+            if data.get("seating_need", "STANDARD") != "STANDARD":
+                self.add_error("preferred_table", _("Yêu cầu ghép bàn hoặc phòng riêng cần nhà hàng bố trí. Hãy bỏ chọn bàn cụ thể."))
         if self.booking_flow=="table":
             data["mode"]="TABLE"
         return data
+
+
+class BookingDetailsForm(ReservationDetailsForm):
+    """Visit details are collected before the separate table selection page."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields.pop("preferred_table")
+        self.fields.pop("area")
 
 
 class PreorderCartForm(ItemsMixin, forms.Form):

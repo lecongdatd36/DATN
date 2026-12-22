@@ -27,11 +27,15 @@ def _log(actor, obj, entity, created, changes):
 
 
 @transaction.atomic
-def save_area(*, actor, name, is_active, area_id=None):
+def save_area(*, actor, name, is_active, area_id=None, floor=None, window_side=None):
     actor = _lock_actor(actor)
     area = Area.objects.select_for_update().get(pk=area_id) if area_id is not None else Area()
     created = area_id is None
-    old = (area.name, area.is_active)
+    old = (area.name, area.is_active, area.floor, area.window_side)
+    if floor is not None:
+        area.floor = floor
+    if window_side is not None:
+        area.window_side = window_side
     area.name = " ".join(name.split()) if isinstance(name, str) else ""
     area.is_active = is_active
     area.full_clean()
@@ -39,9 +43,9 @@ def save_area(*, actor, name, is_active, area_id=None):
         from apps.bookings.selectors import protected_bookings
         if protected_bookings().filter(table__area=area).exists():
             raise ValidationError({"is_active": "Khu vực còn lịch đặt hiệu lực hoặc khách đang ngồi. Hãy xử lý các lịch trước khi ngừng sử dụng."})
-    if created or old != (area.name, area.is_active):
+    if created or old != (area.name, area.is_active, area.floor, area.window_side):
         area.save()
-        description = f"Tên: {area.name}. Trạng thái: {'đang sử dụng' if area.is_active else 'ngừng sử dụng'}."
+        description = f"Tên: {area.name}. Tầng: {area.floor}; phía cửa sổ: {area.window_side or 'chưa cấu hình'}. Trạng thái: {'đang sử dụng' if area.is_active else 'ngừng sử dụng'}."
         if not created:
             description = f"Trước: {old[0]}, {'đang sử dụng' if old[1] else 'ngừng sử dụng'}. " + description
         _log(actor, area, SeatingActivityLog.Entity.AREA, created, description)
@@ -49,7 +53,7 @@ def save_area(*, actor, name, is_active, area_id=None):
 
 
 @transaction.atomic
-def save_table(*, actor, code, area_id, capacity, is_active, table_id=None):
+def save_table(*, actor, code, area_id, capacity, is_active, table_id=None, **layout):
     actor = _lock_actor(actor)
     area = Area.objects.select_for_update().filter(pk=area_id).first()
     if area is None:
@@ -60,6 +64,11 @@ def save_table(*, actor, code, area_id, capacity, is_active, table_id=None):
         raise ValidationError({"area": "Không thể thêm hoặc chuyển bàn vào khu vực đã ngừng sử dụng."})
     if not area.is_active and is_active and not table.is_active:
         raise ValidationError({"is_active": "Hãy mở lại khu vực trước khi bật sử dụng bàn."})
+    layout_fields = ("position", "map_column", "map_row")
+    old_layout = tuple(getattr(table, field) for field in layout_fields)
+    for field in layout_fields:
+        if field in layout:
+            setattr(table, field, layout[field])
     old = (table.code, table.area_id, table.capacity, table.is_active)
     old_area_name = table.area.name if not created else ""
     table.code = code.strip().upper() if isinstance(code, str) else ""
@@ -74,10 +83,10 @@ def save_table(*, actor, code, area_id, capacity, is_active, table_id=None):
             raise ValidationError("Bàn còn lịch đặt hiệu lực hoặc khách đang ngồi, không thể chuyển khu vực hay ngừng sử dụng.")
         if bookings.filter(party_size__gt=table.capacity).exists():
             raise ValidationError({"capacity": "Số chỗ mới không đủ cho lịch đặt đang hiệu lực."})
-    if created or old != (table.code, table.area_id, table.capacity, table.is_active):
+    if created or old != (table.code, table.area_id, table.capacity, table.is_active) or old_layout != tuple(getattr(table, field) for field in layout_fields):
         table.save()
         DiningTableQRToken.objects.get_or_create(table=table)
-        description = f"Bàn {table.code}; khu vực {area.name}; {table.capacity} chỗ; {'đang sử dụng' if table.is_active else 'ngừng sử dụng'}."
+        description = f"Bàn {table.code}; khu vực {area.name}; {table.capacity} chỗ; {table.get_position_display()}; hàng {table.map_row}, cột {table.map_column}; {'đang sử dụng' if table.is_active else 'ngừng sử dụng'}."
         if not created:
             description = f"Trước: mã {old[0]}, khu vực {old_area_name}, {old[2]} chỗ, {'đang sử dụng' if old[3] else 'ngừng sử dụng'}. " + description
         _log(actor, table, SeatingActivityLog.Entity.TABLE, created, description)

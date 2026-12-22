@@ -17,6 +17,16 @@ def default_duration_minutes():
     return BookingSettings.objects.get(pk=1).default_duration_minutes
 
 
+def no_show_deadline(booking):
+    grace = BookingSettings.objects.values_list("no_show_grace_minutes", flat=True).get(pk=1)
+    return booking.starts_at + timedelta(minutes=grace)
+
+
+def late_arrival_cutoff(*, at=None):
+    grace = BookingSettings.objects.values_list("no_show_grace_minutes", flat=True).get(pk=1)
+    return (at or timezone.now()) - timedelta(minutes=grace)
+
+
 def next_booking(booking):
     return Booking.objects.filter(
         table_id=booking.table_id, status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED),
@@ -91,7 +101,7 @@ def available_transfer_tables(booking, *, at=None):
     )
 
 
-def booking_list(*, q="", visit_type="", date=None, status="", table=None):
+def booking_list(*, q="", visit_type="", date=None, status="", table=None, late_arrival=False):
     result = Booking.objects.select_related("table", "table__area")
     if visit_type != "all":
         result = result.filter(is_walk_in=visit_type == "walk_in")
@@ -111,4 +121,11 @@ def booking_list(*, q="", visit_type="", date=None, status="", table=None):
         result = result.filter(status=status)
     if table:
         result = result.filter(table=table)
+    if late_arrival:
+        now = timezone.now()
+        result = result.filter(
+            status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED),
+            starts_at__lte=late_arrival_cutoff(at=now),
+            ends_at__gt=now,
+        )
     return result

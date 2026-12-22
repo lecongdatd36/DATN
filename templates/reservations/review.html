@@ -1,7 +1,7 @@
 {% extends 'reservations/flow_base.html' %}{% load i18n customer_language %}{% load menu_money %}
 {% block title %}{% translate "Xác nhận đặt bàn · CƠM QUÊ" %}{% endblock %}
 {% block flow_content %}
-<header class="or-menu-heading"><div><p class="or-kicker">{% translate "BƯỚC" %} {% if flow == 'table' %}03{% else %}04{% endif %} {% translate "· KIỂM TRA CUỘC HẸN" %}</p><h1>{% translate "Mọi thứ đã vừa ý bạn?" %}</h1><p class="or-intro">{% if flow == 'table' %}{% translate "Kiểm tra thông tin trước khi gửi yêu cầu đặt bàn đến Cơm Quê." %}{% else %}{% translate "Kiểm tra thông tin và giỏ món trước khi gửi yêu cầu đến Cơm Quê." %}{% endif %}</p></div></header>
+<header class="or-menu-heading"><div><p class="or-kicker">{% translate "BƯỚC" %} {% if flow == 'table' %}04{% else %}05{% endif %} {% translate "· KIỂM TRA CUỘC HẸN" %}</p><h1>{% translate "Mọi thứ đã vừa ý bạn?" %}</h1><p class="or-intro">{% if flow == 'table' %}{% translate "Kiểm tra thông tin trước khi gửi yêu cầu đặt bàn đến Cơm Quê." %}{% else %}{% translate "Kiểm tra thông tin và giỏ món trước khi gửi yêu cầu đến Cơm Quê." %}{% endif %}</p></div></header>
 {% if form.errors %}<div class="or-alert" role="alert">{{ form.non_field_errors }}{% for field in form %}{% if field.errors %}<p><strong>{{ field.label }}:</strong> {{ field.errors|striptags }}</p>{% endif %}{% endfor %}</div>{% endif %}
 <div class="or-review-layout">
     <div>
@@ -15,6 +15,8 @@
                 <div><span>{% translate "Nhu cầu bố trí bàn" %}</span><strong>{{ seating_need_label }}</strong></div>
                 <div><span>{% translate "Thời lượng" %}</span><strong>{{ details.duration_minutes }} {% translate "phút" %}</strong></div>
                 <div><span>{% translate "Khu vực" %}</span><strong>{{ details.area|default:_('Không chọn khu vực') }}</strong></div>
+                <div><span>{% translate "Bàn bạn chọn" %}</span><strong>{% if details.preferred_table %}{{ details.preferred_table.code }} · {{ details.preferred_table.location_label }}{% else %}{% translate "Nhà hàng chọn bàn phù hợp" %}{% endif %}</strong></div>
+                <div><span>{% translate "Chỗ ngồi" %}</span><a href="{% url 'online_reservations:select_table' %}">{% translate "Đổi bàn" %}</a></div>
                 {% if flow != 'table' %}<div><span>{% translate "Cách chuẩn bị" %}</span><strong>{{ mode_label|public_text }}</strong></div>{% endif %}
                 {% if details.note %}<div><span>{% translate "Ghi chú" %}</span><strong>{{ details.note }}</strong></div>{% endif %}
             </div>

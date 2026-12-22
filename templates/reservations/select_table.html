@@ -1,0 +1,27 @@
+{% extends 'reservations/flow_base.html' %}{% load i18n static %}
+{% block title %}{% translate "Chọn bàn · CƠM QUÊ" %}{% endblock %}
+{% block flow_content %}
+<header class="or-seat-heading">
+    <div><p class="or-kicker">{% translate "BƯỚC 02 · CHỌN CHỖ NGỒI" %}</p><h1>{% translate "Chọn một góc, hẹn một bữa ngon." %}</h1><p>{% translate "Một chỗ cạnh cửa sổ, hay một góc thật riêng? Chạm vào bàn bạn thích trên sơ đồ." %}</p></div>
+    <a href="{{ details_url }}" class="or-back-link">{% translate "← Sửa cuộc hẹn" %}</a>
+</header>
+<form method="post" class="or-seat-page" data-floor-plan-form data-floor-plan-url="{% url 'online_reservations:floor_plan' %}" data-plan-model-url="{% static 'customer/images/restaurant-floor-model.svg' %}">
+    {% csrf_token %}
+    {{ form.starts_at.as_hidden }}{{ form.party_size.as_hidden }}{{ form.area.as_hidden }}{{ form.seating_need.as_hidden }}
+    {% if form.non_field_errors %}<div class="or-alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="or-seat-layout">
+        <div class="or-seat-map-panel">{% include 'reservations/_floor_plan.html' %}</div>
+        <aside class="or-seat-ticket" aria-labelledby="seat-ticket-title">
+            <p class="or-kicker">{% translate "CUỘC HẸN CỦA BẠN" %}</p><h2 id="seat-ticket-title">{% translate "Một bàn dành riêng" %}</h2>
+            <div class="or-ticket-visit"><div><span>{% translate "Ngày đến" %}</span><strong>{{ details.starts_at|date:'d/m/Y' }}</strong></div><div><span>{% translate "Giờ hẹn" %}</span><strong>{{ details.starts_at|date:'H:i' }}</strong></div><div><span>{% translate "Số khách" %}</span><strong>{{ details.party_size }} {% translate "người" %}</strong></div></div>
+            <div class="or-ticket-divider" aria-hidden="true"></div>
+            <div class="or-ticket-choice" data-ticket-choice><span class="or-ticket-eyebrow">{% translate "BÀN ĐANG CHỌN" %}</span><strong data-selection-code>{% translate "Chưa chọn bàn" %}</strong><p data-plan-selection aria-live="polite">{% translate "Bấm vào một bàn còn trống trên sơ đồ." %}</p><div class="or-ticket-tags" data-selection-tags></div></div>
+            <div class="or-field or-plan-choice"><label for="{{ form.preferred_table.id_for_label }}">{% translate "Hoặc chọn từ danh sách" %}</label>{{ form.preferred_table }}{{ form.preferred_table.errors }}</div>
+            <button type="button" class="or-plan-auto" data-plan-auto>{% translate "Để Cơm Quê chọn giúp tôi" %}</button>
+            <button class="customer-button or-seat-continue" data-table-submit type="submit">{% translate "Tiếp tục" %} <span aria-hidden="true">→</span></button>
+            <p class="or-ticket-note">{% translate "Bàn được kiểm tra lại khi gửi yêu cầu. Chưa giữ chỗ hoặc thu cọc ở bước này." %}</p><a class="or-back-link" href="{{ details_url }}">{% translate "← Quay lại thông tin" %}</a>
+        </aside>
+    </div>
+</form>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/reservation-floor-plan.js' %}?v=6" defer></script>{% endblock %}

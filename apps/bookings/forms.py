@@ -117,6 +117,7 @@ class BookingFilterForm(BootstrapFormMixin, forms.Form):
     visit_type = forms.ChoiceField(label=_("Loại lượt"), required=False, choices=[
         ("", "Khách đặt trước"), ("walk_in", "Khách trực tiếp"), ("all", "Tất cả"),
     ])
+    late_arrival = forms.BooleanField(label=_("Khách quá giờ chờ, cần gọi"), required=False)
     date = forms.DateField(label=_("Ngày đến"), required=False, widget=forms.DateInput(attrs={"type": "date"}))
     status = forms.ChoiceField(label=_("Trạng thái"), required=False, choices=[("", "Tất cả"), *Booking.Status.choices])
     table = TableChoiceField(label=_("Bàn"), queryset=DiningTable.objects.select_related("area"), required=False, empty_label=_("Tất cả bàn"))
@@ -128,8 +129,8 @@ class BookingSettingsForm(BootstrapFormMixin, forms.Form):
     last_booking_time = forms.TimeField(label=_("Giờ nhận khách đặt bàn cuối"), widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}), required=False)
     default_duration_minutes = forms.IntegerField(label=_("Thời lượng mặc định (phút)"), min_value=1, max_value=MAX_DURATION_MINUTES)
     no_show_grace_minutes = forms.IntegerField(
-        label=_("Tự động ghi nhận không đến sau (phút)"), min_value=0, max_value=240, required=False,
-        help_text=_("Tính từ giờ hẹn. Nhập 0 nếu muốn giải phóng bàn ngay khi quá giờ hẹn."),
+        label=_("Thời gian chờ khách đến trước khi báo (phút)"), min_value=0, max_value=240, required=False,
+        help_text=_("Tính từ giờ hẹn. Khi hết thời gian này, hệ thống báo quản lý gọi xác nhận; không tự đánh dấu khách không đến."),
     )
     expected_revision = forms.IntegerField(widget=forms.HiddenInput)
 

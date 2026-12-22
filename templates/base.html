@@ -124,7 +124,7 @@
     <script src="{% static 'js/base.js' %}?v=10" defer></script>
     {% if user.is_authenticated %}<script src="{% static 'js/sidebar-navigation.js' %}?v=1" defer></script>{% endif %}
     <script src="{% static 'js/menu-recommendations.js' %}?v=2" defer></script>
-    {% if user.is_authenticated %}<script src="{% static 'js/mobile-notifications.js' %}?v=1" defer></script><script src="{% static 'js/nav-notifications.js' %}?v=3" defer></script>{% if request.resolver_match.app_name != 'kitchen' and request.resolver_match.app_name != 'sales' %}<script src="{% static 'js/audio-notify.js' %}?v=13" defer></script>{% endif %}{% endif %}
+    {% if user.is_authenticated %}<script src="{% static 'js/mobile-notifications.js' %}?v=2" defer></script><script src="{% static 'js/nav-notifications.js' %}?v=3" defer></script>{% if request.resolver_match.app_name != 'kitchen' and request.resolver_match.app_name != 'sales' %}<script src="{% static 'js/audio-notify.js' %}?v=13" defer></script>{% endif %}{% endif %}
     {% block extra_js %}{% endblock %}
 </body>
 </html>

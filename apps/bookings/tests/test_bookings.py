@@ -121,14 +121,18 @@ class BookingTests(TestCase):
     def test_cancel_or_no_show_releases_slot_and_retains_history(self):
         for target in (Booking.Status.CANCELLED, Booking.Status.NO_SHOW):
             booking = self.create()
-            with patch("apps.bookings.services.timezone.now", return_value=self.start):
+            now = self.start
+            if target == Booking.Status.NO_SHOW:
+                grace = BookingSettings.objects.get(pk=1).no_show_grace_minutes
+                now += timedelta(minutes=grace)
+            with patch("apps.bookings.services.timezone.now", return_value=now):
                 terminal = self.change(booking, target)
             self.assertEqual(terminal.status, target)
             self.assertEqual(terminal.activity_logs.count(), 2)
             self.assertIn(self.table, available_tables(starts_at=self.start, ends_at=self.end, party_size=4))
         self.assertEqual(Booking.objects.count(), 2)
 
-    def test_overdue_unattended_booking_is_expired_and_table_is_released(self):
+    def test_overdue_unattended_booking_waits_for_manager_confirmation(self):
         now = timezone.now()
         expired = Booking.objects.create(
             customer=self.customer,
@@ -142,13 +146,13 @@ class BookingTests(TestCase):
         )
         DiningTable.objects.filter(pk=self.table.pk).update(status=DiningTable.Status.RESERVED)
 
-        self.assertEqual(expire_overdue_bookings(at=now), 1)
+        self.assertEqual(expire_overdue_bookings(at=now), 0)
         expired.refresh_from_db()
         self.table.refresh_from_db()
-        self.assertEqual(expired.status, Booking.Status.NO_SHOW)
-        self.assertEqual(expired.revision, 2)
+        self.assertEqual(expired.status, Booking.Status.CONFIRMED)
+        self.assertEqual(expired.revision, 1)
         self.assertEqual(self.table.status, DiningTable.Status.AVAILABLE)
-        self.assertEqual(expired.activity_logs.get().actor_snapshot, "Hệ thống")
+        self.assertFalse(expired.activity_logs.exists())
         self.assertEqual(expire_overdue_bookings(at=now), 0)
 
     def test_expiry_does_not_reserve_table_too_early_for_the_next_booking(self):
@@ -175,13 +179,13 @@ class BookingTests(TestCase):
         )
         DiningTable.objects.filter(pk=self.table.pk).update(status=DiningTable.Status.RESERVED)
 
-        self.assertEqual(expire_overdue_bookings(at=now), 1)
+        self.assertEqual(expire_overdue_bookings(at=now), 0)
         future.refresh_from_db()
         self.table.refresh_from_db()
         self.assertEqual(future.status, Booking.Status.CONFIRMED)
         self.assertEqual(self.table.status, DiningTable.Status.AVAILABLE)
 
-    def test_booking_activates_at_start_and_expires_after_configured_grace(self):
+    def test_booking_remains_confirmed_after_grace_until_manager_resolves_it(self):
         now = timezone.now().replace(second=0, microsecond=0)
         BookingSettings.objects.filter(pk=1).update(no_show_grace_minutes=15)
         booking = Booking.objects.create(
@@ -201,11 +205,37 @@ class BookingTests(TestCase):
         self.assertEqual(booking.status, Booking.Status.CONFIRMED)
         self.assertEqual(self.table.status, DiningTable.Status.RESERVED)
 
-        self.assertEqual(expire_overdue_bookings(at=now + timedelta(minutes=15)), 1)
+        self.assertEqual(expire_overdue_bookings(at=now + timedelta(minutes=15)), 0)
         booking.refresh_from_db()
         self.table.refresh_from_db()
-        self.assertEqual(booking.status, Booking.Status.NO_SHOW)
-        self.assertEqual(self.table.status, DiningTable.Status.AVAILABLE)
+        self.assertEqual(booking.status, Booking.Status.CONFIRMED)
+        self.assertEqual(self.table.status, DiningTable.Status.RESERVED)
+        with patch("apps.bookings.services.timezone.now", return_value=now + timedelta(minutes=14)):
+            with self.assertRaises(ValidationError):
+                self.change(booking, Booking.Status.NO_SHOW)
+        with patch("apps.bookings.services.timezone.now", return_value=now + timedelta(minutes=15)):
+            no_show = self.change(booking, Booking.Status.NO_SHOW, reason="Đã gọi xác nhận, khách không đến")
+        self.assertEqual(no_show.status, Booking.Status.NO_SHOW)
+
+    def test_late_arrival_filter_shows_phone_call_action(self):
+        now = timezone.now()
+        late = Booking.objects.create(
+            customer=self.customer, table=self.table, customer_name="Khách trễ",
+            customer_phone=self.customer.phone, party_size=2,
+            starts_at=now - timedelta(hours=1), ends_at=now + timedelta(hours=1),
+            status=Booking.Status.CONFIRMED,
+        )
+        upcoming = Booking.objects.create(
+            customer=self.customer, table=self.other_table, customer_name="Khách sắp đến",
+            customer_phone=self.customer.phone, party_size=2,
+            starts_at=now + timedelta(hours=1), ends_at=now + timedelta(hours=3),
+            status=Booking.Status.CONFIRMED,
+        )
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse("bookings:list"), {"late_arrival": "1"})
+        self.assertContains(response, late.booking_code)
+        self.assertContains(response, f'href="tel:{late.customer_phone}"')
+        self.assertNotContains(response, upcoming.booking_code)
 
     def test_capacity_period_past_and_missing_customer_validation(self):
         invalid = [

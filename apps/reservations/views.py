@@ -20,7 +20,7 @@ from apps.orders.permissions import has_order_permission
 from apps.orders.zalopay import MIN_EXPIRE_SECONDS, enabled as zalopay_enabled
 from core.permissions import can_manage_accounts
 from . import services
-from .forms import OnlineForm,ReservationDetailsForm,PreorderChoiceForm,PreorderCartForm,OfferForm,PolicyForm,LookupForm
+from .forms import OnlineForm,BookingDetailsForm,ReservationDetailsForm,PreorderChoiceForm,PreorderCartForm,OfferForm,PolicyForm,LookupForm
 from .models import Reservation,PreorderItem,DepositPayment,ReservationPolicy
 
 
@@ -72,7 +72,7 @@ def create(request):
     if request.method=="POST" and "step" not in request.POST:
         return submit_legacy(request,services.policy_snapshot())
     draft=request.session.get("reservation_draft",{})
-    form=ReservationDetailsForm(request.POST if request.method=="POST" else None,
+    form=BookingDetailsForm(request.POST if request.method=="POST" else None,
         initial=draft.get("details",{}),booking_flow="table")
     if request.method=="GET":
         # Homepage shortcuts only prefill the form. Holding a table still needs
@@ -90,16 +90,42 @@ def create(request):
     if request.method=="POST" and form.is_valid():
         details={key:request.POST.get(key,"") for key in form.fields}
         details["mode"]=draft.get("details",{}).get("mode","TABLE")
+        details["preferred_table"]=draft.get("details",{}).get("preferred_table", "")
+        details["area"]=""
         from_storefront=bool(draft.get("from_storefront") and any(str(value or "0")!="0" for key,value in draft.get("cart",{}).items() if key.startswith(("qty_","cqty_"))))
         request.session["reservation_draft"]={"flow":"preorder" if from_storefront else "undecided","details":details,
-            "cart":draft.get("cart",{}),"from_storefront":from_storefront}
-        return private_response(redirect("online_reservations:review" if from_storefront else "online_reservations:choice"))
+            "cart":draft.get("cart",{}),"from_storefront":from_storefront,"needs_table_selection":True}
+        return private_response(redirect("online_reservations:select_table"))
     return private_response(render(request,"reservations/create.html",{"form":form,"step":"details",
         "storefront_cart_ready":bool(draft.get("from_storefront") and draft.get("cart")),**flow_context("undecided")}))
 
 
 def flow_context(flow):
     return {"flow":flow,"details_url":reverse("online_reservations:create")}
+
+
+@never_cache
+def select_table(request):
+    draft=request.session.get("reservation_draft",{})
+    # Only the table choice comes from this POST; visit details belong to the saved draft.
+    # Floor and area are chosen together with the table on this page.
+    # Clear older area preferences so every floor remains visible.
+    base={**draft.get("details",{}),"preferred_table":"","area":""}
+    details=ReservationDetailsForm(base,booking_flow="table" if draft.get("flow")!="preorder" else None)
+    if not details.is_valid():
+        return private_response(redirect("online_reservations:create"))
+    data={**base,"preferred_table":request.POST.get("preferred_table", "") if request.method=="POST" else draft.get("details",{}).get("preferred_table", "")}
+    form=ReservationDetailsForm(data,booking_flow="table" if draft.get("flow")!="preorder" else None)
+    if request.method=="POST" and form.is_valid():
+        selected=form.cleaned_data.get("preferred_table")
+        data["area"]=str(selected.area_id) if selected else ""
+        request.session["reservation_draft"]={**draft,"details":data,"needs_table_selection":False}
+        flow=draft.get("flow","undecided")
+        has_cart=any(str(value or "0")!="0" for key,value in draft.get("cart",{}).items() if key.startswith(("qty_","cqty_")))
+        target="choice" if flow=="undecided" else "menu" if flow=="preorder" and not has_cart else "review"
+        return private_response(redirect("online_reservations:"+target))
+    return private_response(render(request,"reservations/select_table.html",{"form":form,
+        "details":details.cleaned_data,"step":"seats",**flow_context(draft.get("flow","undecided"))}))
 
 
 @never_cache
@@ -113,6 +139,8 @@ def booking_details(request,flow):
 @never_cache
 def preorder_choice(request):
     draft,details=draft_forms(request)
+    if draft.get("needs_table_selection"):
+        return private_response(redirect("online_reservations:select_table"))
     if not details.is_valid():
         return private_response(redirect("online_reservations:create"))
     form=PreorderChoiceForm(request.POST if request.method=="POST" else None,
@@ -146,7 +174,8 @@ def save_reservation(request,form):
             row=services.create_request(full_name=data["full_name"],phone=data["phone"],starts_at=data["starts_at"],party_size=data["party_size"],
                 duration_minutes=data.get("duration_minutes") or form.default_minutes,mode=data["mode"],items=form.selected_items(),
                 request_key=data["request_key"],source_digest=salted_hmac("reservation.source",request.session.session_key,algorithm="sha256").hexdigest(),
-                area_id=data["area"].pk if data["area"] else None,note=data["note"],seating_need=data.get("seating_need", "STANDARD"))
+                area_id=data["area"].pk if data["area"] else None,note=data["note"],seating_need=data.get("seating_need", "STANDARD"),
+                preferred_table_id=data["preferred_table"].pk if data.get("preferred_table") else None)
         except ValidationError as error:
             form.add_error(None,error)
         else:
@@ -164,6 +193,8 @@ def draft_forms(request):
 @never_cache
 def menu(request):
     draft,details=draft_forms(request)
+    if draft.get("needs_table_selection"):
+        return private_response(redirect("online_reservations:select_table"))
     if not details.is_valid():
         messages.info(request,_("Vui lòng nhập lại thông tin đặt bàn trước khi chọn món."))
         return private_response(redirect("online_reservations:create"))
@@ -216,6 +247,8 @@ def review_context(form,policy):
 @never_cache
 def review(request):
     draft,details=draft_forms(request)
+    if draft.get("needs_table_selection"):
+        return private_response(redirect("online_reservations:select_table"))
     if not details.is_valid():
         messages.info(request,_("Thông tin đặt bàn cần được kiểm tra lại."))
         return private_response(redirect("online_reservations:create"))

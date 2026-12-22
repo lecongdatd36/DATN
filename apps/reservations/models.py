@@ -53,6 +53,7 @@ class Reservation(models.Model):
     starts_at = models.DateTimeField()
     duration_minutes = models.PositiveSmallIntegerField(default=120)
     area = models.ForeignKey("seating.Area", on_delete=models.SET_NULL, null=True, blank=True)
+    preferred_table = models.ForeignKey("seating.DiningTable", verbose_name="Bàn khách chọn", on_delete=models.PROTECT, null=True, blank=True, related_name="requested_reservations")
     note = models.TextField(blank=True, max_length=500)
     staff_note = models.TextField(blank=True, max_length=1000)
     requested_snapshot = models.JSONField(default=dict)
