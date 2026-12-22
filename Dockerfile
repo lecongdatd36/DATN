@@ -6,11 +6,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Cài đặt các gói hệ thống cần thiết cho PostgreSQL driver và Pillow
+# Cài đặt runtime libraries cho database drivers và Pillow
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     bash \
     libpq-dev \
+    libodbc2 \
     libltdl7 \
     libkrb5-3 \
     libgssapi-krb5-2 \
