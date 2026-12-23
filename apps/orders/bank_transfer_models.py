@@ -11,7 +11,8 @@ class BankTransferTransaction(models.Model):
 
     token = models.UUIDField(default=uuid4, unique=True, editable=False)
     reference = models.CharField(max_length=22, unique=True)
-    order_payment = models.OneToOneField('orders.OnlinePayment', on_delete=models.PROTECT, related_name='bank_transfer')
+    order_payment = models.OneToOneField('orders.OnlinePayment', on_delete=models.PROTECT, related_name='bank_transfer', null=True, blank=True)
+    deposit_payment = models.OneToOneField('reservations.DepositPayment', on_delete=models.PROTECT, related_name='bank_transfer', null=True, blank=True)
     order_revision = models.PositiveIntegerField()
     bank_bin = models.CharField(max_length=6)
     bank_name = models.CharField(max_length=100)
@@ -25,7 +26,9 @@ class BankTransferTransaction(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name='bank_transfer_amount_positive')]
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name='bank_transfer_amount_positive'),
+            models.CheckConstraint(condition=(models.Q(order_payment__isnull=False, deposit_payment__isnull=True) |
+                models.Q(order_payment__isnull=True, deposit_payment__isnull=False)), name='bank_transfer_one_target')]
 
 
 class BankTransferReceipt(models.Model):

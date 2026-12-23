@@ -40,13 +40,18 @@ def create(request, order_id):
 
 def serialize(row, request):
     expired = row.status == 'EXPIRED' or (row.status == 'PENDING' and row.expires_at <= timezone.now())
-    paid = row.status == 'PAID' and Invoice.objects.filter(order_id=row.order_payment.order_id, status='PAID').exists()
+    deposit = row.deposit_payment_id is not None
+    paid = row.status == 'PAID' and (row.deposit_payment.status == 'PAID' if deposit else
+        Invoice.objects.filter(order_id=row.order_payment.order_id, status='PAID').exists())
     destination = ''
-    if paid and has_order_permission(request.user, 'view_order'):
+    if deposit:
+        destination = reverse('online_reservations:detail', args=[row.deposit_payment.reservation.access_token])
+    elif paid and has_order_permission(request.user, 'view_order'):
         destination = reverse('sales:workspace') + f'?paid_order={row.order_payment.order_id}'
     return {'status': row.status, 'status_label': row.get_status_display(), 'amount': str(row.amount),
         'reference': row.reference, 'expired': expired, 'paid': paid, 'return_url': destination,
-        'message': ('Ngân hàng đã xác nhận tiền vào. Hóa đơn đã được thanh toán.' if paid else
+        'message': ('Ngân hàng đã xác nhận tiền vào. Đặt bàn đã được xác nhận giữ chỗ.' if paid and deposit else
+            'Ngân hàng đã xác nhận tiền vào. Hóa đơn đã được thanh toán.' if paid else
             'Đã nhận thông báo giao dịch nhưng thông tin chưa khớp. Giữ mã chuyển khoản để đối soát; không trả thêm.' if row.status == 'REVIEW' else
             'Mã đã hết hạn. Không chuyển thêm; nếu đã chuyển, hệ thống vẫn tiếp nhận thông báo ngân hàng để đối soát.' if expired else
             'Đang chờ ngân hàng báo tiền vào. Hệ thống sẽ tự cập nhật; không cần khách hay thu ngân xác nhận.')}
@@ -55,18 +60,35 @@ def serialize(row, request):
 @never_cache
 @require_GET
 def result(request, token):
-    row = get_object_or_404(BankTransferTransaction.objects.select_related('order_payment'), token=token)
+    row = get_object_or_404(BankTransferTransaction.objects.select_related('order_payment', 'deposit_payment__reservation'), token=token)
     state = serialize(row, request)
     qr = '' if state['expired'] or row.status != 'PENDING' else qr_data_uri(bank_transfer.qr_payload(
         row.bank_bin, row.sub_account or row.account_number, row.amount, row.reference))
     return private(render(request, 'staff/sales/bank_transfer_result.html', {
-        'payment': row, 'payment_state': state, 'bank_qr': qr}))
+        'payment': row, 'payment_state': state, 'bank_qr': qr,
+        'payment_base': 'customer/base_customer.html' if row.deposit_payment_id else 'base.html'}))
+
+
+@never_cache
+@require_POST
+def deposit_create(request, token):
+    from apps.reservations.models import Reservation
+    reservation = get_object_or_404(Reservation, access_token=token)
+    try:
+        if request.POST.get('agree') != 'yes':
+            raise ValidationError('Cần đồng ý điều kiện thanh toán và đổi/hủy trước khi mở QR.')
+        row = bank_transfer_services.create_deposit_checkout(token=token,
+            revision=int(request.POST.get('revision', '0')))
+    except (ImproperlyConfigured, ValidationError, ValueError) as error:
+        messages.error(request, ' '.join(error.messages) if isinstance(error, ValidationError) else str(error))
+        return private(redirect('online_reservations:detail', token=reservation.access_token))
+    return private(redirect('bank_transfer:result', token=row.token))
 
 
 @never_cache
 @require_GET
 def state(request, token):
-    row = get_object_or_404(BankTransferTransaction.objects.select_related('order_payment'), token=token)
+    row = get_object_or_404(BankTransferTransaction.objects.select_related('order_payment', 'deposit_payment__reservation'), token=token)
     return private(JsonResponse(serialize(row, request)))
 
 

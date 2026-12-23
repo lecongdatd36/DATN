@@ -343,7 +343,11 @@ def detail(request,token):
                     raise ValidationError(_("Thông tin đặt bàn đã thay đổi. Vui lòng tải lại trước khi thanh toán."))
                 # The ZaloPay endpoint also rechecks consent, revision and hold
                 # expiry in the deposit service, including for existing tabs.
-                from apps.orders.zalopay_views import deposit_create
+                from apps.orders.bank_transfer import enabled as bank_transfer_enabled
+                if bank_transfer_enabled():
+                    from apps.orders.bank_transfer_views import deposit_create
+                else:
+                    from apps.orders.zalopay_views import deposit_create
                 return deposit_create(request, token)
             elif action in ("CHANGE","CANCEL"):
                 services.customer_message(token=token,kind=action,text=request.POST.get("text",""))

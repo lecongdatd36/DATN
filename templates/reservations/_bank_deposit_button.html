@@ -1,0 +1,11 @@
+{% load bank_payments %}{% bank_transfer_ready as bank_ready %}{% pending_reservation_transfer reservation as bank_pending %}
+{% if bank_pending %}
+<a class="customer-button" href="{% url 'bank_transfer:result' bank_pending.token %}">Xem QR / trạng thái thanh toán ngân hàng</a>
+{% elif zalopay_pending %}
+{% include 'reservations/_zalopay_deposit_button.html' %}
+{% elif bank_ready %}
+<button class="customer-button" type="submit" formaction="{% url 'bank_transfer:deposit_create' reservation.access_token %}">{% if reservation.requires_full_food_payment %}Thanh toán tiền món bằng QR ngân hàng{% else %}Thanh toán cọc bằng QR ngân hàng{% endif %}</button>
+<p>Ngân hàng xác nhận tiền vào thì hệ thống tự xác nhận giữ chỗ. Không cần gửi ảnh chuyển khoản.</p>
+{% else %}
+{% include 'reservations/_zalopay_deposit_button.html' %}
+{% endif %}

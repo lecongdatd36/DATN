@@ -58,6 +58,65 @@ def expire_pending(order):
         row.save(update_fields=('status',))
 
 
+@transaction.atomic
+def create_deposit_checkout(*, token, revision):
+    from apps.reservations import services as reservations
+    from apps.reservations.models import Reservation, DepositPayment
+    config = bank_transfer.configuration()
+    reservations.locks()
+    reservations.expire_holds()
+    reservation = Reservation.objects.select_for_update().get(access_token=token)
+    if (reservation.status != 'WAITING' or reservation.revision != revision or not reservation.hold_expires_at
+            or reservation.hold_expires_at <= timezone.now()):
+        raise ValidationError('Lịch đặt bàn đã thay đổi hoặc hết thời gian giữ chỗ. Vui lòng kiểm tra lại.')
+    amount = bank_transfer.integer_amount(reservation.deposit_required)
+    if reservation.deposits.filter(status__in=('PAID', 'REVIEW')).exists():
+        raise ValidationError('Lịch đã có khoản nhận tiền. Kiểm tra khoản đã nhận trước khi trả thêm.')
+    pending = reservation.deposits.filter(status='PENDING').first()
+    if pending:
+        row = BankTransferTransaction.objects.filter(deposit_payment=pending).first()
+        if row:
+            if row.status == 'REVIEW':
+                raise ValidationError('Đã có giao dịch cần đối soát. Không chuyển thêm tiền cho lịch này.')
+            return row
+        raise ValidationError('Lịch đang có giao dịch khác chờ kết quả. Không tạo thêm khoản thanh toán.')
+    reference = 'CQ' + uuid4().hex[:20].upper()
+    payment = DepositPayment.objects.create(reservation=reservation, txn_ref=reference,
+        amount=amount, revision=reservation.revision)
+    row = BankTransferTransaction.objects.create(deposit_payment=payment, reference=reference, amount=amount,
+        order_revision=reservation.revision, expires_at=reservation.hold_expires_at, **config)
+    reservations.log(reservation, 'Tạo QR thanh toán đặt bàn', f'{reference}; chờ ngân hàng xác nhận {amount} đồng.')
+    return row
+
+
+def _settle_deposit(row, values):
+    from apps.reservations import services as reservations
+    from apps.reservations.models import DepositPayment
+    payment = DepositPayment.objects.select_for_update().get(pk=row.deposit_payment_id)
+    receipt = BankTransferReceipt.objects.create(transaction=row, **values)
+    matches = (values['account_number'] == row.account_number and values['sub_account'] == row.sub_account
+        and values['bank_name'].casefold() == row.bank_name.casefold() and values['amount'] == row.amount
+        and row.created_at-timedelta(seconds=60) <= values['transferred_at'] <= row.expires_at
+        and row.status == 'PENDING' and payment.status == 'PENDING')
+    if matches:
+        reservations.expire_holds()
+        accepted = reservations.confirm_deposit_payment(payment,
+            provider_reference=values['bank_reference'] or values['provider_id'])
+        row.status = 'PAID' if accepted else 'REVIEW'
+        row.paid_at = payment.paid_at
+        receipt.outcome = row.status
+    else:
+        if row.status != 'PAID':
+            row.status = 'REVIEW'
+            # Retain the actual received amount in the receipt, rather than
+            # pretending the expected deposit was received on a mismatch.
+        reservations.log(payment.reservation, 'Chuyển khoản đặt bàn cần đối soát',
+            f'{row.reference}; giao dịch {receipt.provider_id}; {receipt.amount} đồng. Chưa xác nhận giữ bàn.')
+    row.save(update_fields=('status', 'paid_at'))
+    receipt.save(update_fields=('outcome',))
+    return receipt
+
+
 def _receipt_fields(data):
     if not isinstance(data, dict) or type(data.get('id')) is not int or data['id'] <= 0 or len(str(data['id'])) > 40:
         raise ValidationError('Invalid transaction identity')
@@ -101,6 +160,8 @@ def process_receipt(data):
     # Ignore unrelated transactions: don't copy the recipient's other financial data.
     if row is None:
         return
+    if row.deposit_payment_id:
+        return _settle_deposit(row, values)
     payment = OnlinePayment.objects.select_for_update().get(pk=row.order_payment_id)
     order = Order.objects.select_for_update().get(pk=payment.order_id)
     receipt = BankTransferReceipt.objects.create(transaction=row, **values)

@@ -1,8 +1,8 @@
-{% extends 'customer/base_customer.html' %}{% load i18n customer_language %}{% load static %}
+{% extends 'customer/base_customer.html' %}{% load i18n customer_language %}{% load static bank_payments %}
 {% block title %}{{ reservation.code }} {% translate "· Đặt bàn CƠM QUÊ" %}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/online-reservations.css' %}">{% endblock %}
 {% block content %}<section class="customer-container or-page" data-reservation-watch data-state-url="{% url 'online_reservations:state' reservation.access_token %}" data-revision="{{ reservation.revision }}" data-status="{{ reservation.status }}" data-received="{{ reservation.received }}" data-refunded="{{ reservation.refunded }}"><p class="or-kicker">{% translate "LIÊN KẾT RIÊNG CỦA BẠN" %}</p><h1>{% translate "Cuộc hẹn" %} {{ reservation.code }}</h1><p>{% translate "Giữ lại địa chỉ trang này. Không chia sẻ liên kết cho người không liên quan." %}</p><p data-reservation-update hidden>{% translate "Trạng thái vừa thay đổi." %} <a href="">{% translate "Tải lại để xem kết quả mới" %}</a>.</p>
-<div class="or-card">{% include 'reservations/_summary.html' %}{% if reservation.status == 'WAITING' and not zalopay_enabled and not zalopay_pending %}<p class="or-alert">{% translate "Nhà hàng đang thiết lập thanh toán online. Vui lòng liên hệ nhà hàng trước khi thanh toán." %}</p>{% endif %}
+<div class="or-card">{% include 'reservations/_summary.html' %}{% bank_transfer_ready as bank_ready %}{% if reservation.status == 'WAITING' and not bank_ready and not zalopay_enabled and not zalopay_pending %}<p class="or-alert">{% translate "Nhà hàng đang thiết lập thanh toán online. Vui lòng liên hệ nhà hàng trước khi thanh toán." %}</p>{% endif %}
 {% if reservation.status == 'REVIEW' %}<div class="or-alert">{% if reservation.mode == "TABLE" %}{% translate "Nhà hàng đang kiểm tra khả năng ghép bàn hoặc bố trí phòng riêng. Chưa thu tiền, chưa bảo đảm giữ chỗ." %}{% else %}{% translate "Nhà hàng đang xem xét khả năng chuẩn bị. Chưa thu tiền, chưa bảo đảm giữ bàn. Theo dõi tại trang này hoặc liên hệ nhà hàng." %}{% endif %}</div>{% endif %}
 {% if reservation.status == 'OFFER' or reservation.status == 'WAITING' %}
 <p class="or-alert">
@@ -26,7 +26,7 @@
         {% elif reservation.deposit_rule == 'FOOD_HALF' %}{% translate "Tôi đồng ý món, giá, giờ, cọc 50% tiền món và điều kiện đổi/hủy ở trên." %}
         {% else %}{% translate "Tôi đồng ý món, giá, giờ, khoản cọc và điều kiện đổi/hủy ở trên." %}{% endif %}
     </label>
-    {% if reservation.status == 'OFFER' %}<button class="customer-button" name="action" value="accept">{% translate "Đồng ý bản chốt & giữ chỗ" %}</button>{% else %}{% include 'reservations/_zalopay_deposit_button.html' %}{% endif %}
+    {% if reservation.status == 'OFFER' %}<button class="customer-button" name="action" value="accept">{% translate "Đồng ý bản chốt & giữ chỗ" %}</button>{% else %}{% include 'reservations/_bank_deposit_button.html' %}{% endif %}
 </form>
 {% endif %}
 {% if reservation.status == 'CONFIRMED' %}

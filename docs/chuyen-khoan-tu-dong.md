@@ -1,5 +1,11 @@
 # Chuyển khoản VietQR và xác nhận tự động qua SePay
 
+## Thanh toán đặt bàn
+
+Migration `orders.0028` cho phép QR liên kết đúng một hóa đơn tại quầy hoặc một khoản cọc/thanh toán trước đặt bàn. Khi ngân hàng đã được bật cấu hình, nút thanh toán trên trang lịch riêng dùng QR ngân hàng, cùng endpoint webhook SePay hiện có; không cần tạo webhook khác. Số tiền lấy từ `reservation.deposit_required`, có kiểm tra đồng ý điều kiện, revision và hạn giữ chỗ. Không tự gia hạn lịch khi tạo QR.
+
+Khoản đúng tiền, đúng người nhận và lịch còn hiệu lực được ghi nhận bằng quy trình `confirm_deposit_payment`, xác nhận giữ chỗ nhưng chưa mở bàn/chưa sinh hóa đơn tại quầy. Tiền được khấu trừ khi chốt hóa đơn theo luồng cọc hiện có. Thông báo tới sau hạn giữ chỗ chuyển đối soát, không tự khôi phục bàn đã giải phóng. Sai tiền/người nhận được giữ ở biên nhận để đối soát, không ghi nhầm toàn bộ cọc dự kiến đã nhận. Không cho dùng QR mới để thay một giao dịch ZaloPay còn pending.
+
 QR chuyển tiền trực tiếp vào tài khoản chính hoặc VA của người nhận. Chỉ webhook có HMAC-SHA256 hợp lệ, đúng tài khoản, ngân hàng, mã thanh toán và số tiền mới chốt hóa đơn. Trang thanh toán không có nút khách/thu ngân tự xác nhận. Trình duyệt đọc trạng thái mỗi 3 giây và hiện thông báo đã nhận tiền khi máy chủ ghi nhận PAID.
 
 ## Liên kết ngân hàng

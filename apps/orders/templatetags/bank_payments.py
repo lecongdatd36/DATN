@@ -12,3 +12,10 @@ def pending_bank_transfer(order):
     from apps.orders.models import BankTransferTransaction
     return BankTransferTransaction.objects.filter(order_payment__order=order,
         status__in=('PENDING', 'EXPIRED', 'REVIEW')).order_by('-created_at').first()
+
+
+@register.simple_tag
+def pending_reservation_transfer(reservation):
+    from apps.orders.models import BankTransferTransaction
+    return BankTransferTransaction.objects.filter(deposit_payment__reservation=reservation,
+        status__in=('PENDING', 'EXPIRED', 'REVIEW')).order_by('-created_at').first()

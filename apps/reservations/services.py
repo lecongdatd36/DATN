@@ -409,6 +409,8 @@ def checkout(*, token, revision, return_url, ip_address):
         raise ValidationError(_("Lịch này không yêu cầu thanh toán trước.") if row.requires_full_food_payment else _("Lịch này không yêu cầu thanh toán cọc."))
     if row.status!="WAITING" or row.revision!=revision or row.hold_expires_at<=timezone.now():
         raise ValidationError(_("Yêu cầu không còn trong thời gian thanh toán.") if row.requires_full_food_payment else _("Yêu cầu không còn trong thời gian thanh toán cọc."))
+    if row.deposits.filter(bank_transfer__status__in=('PENDING', 'EXPIRED', 'REVIEW')).exists():
+        raise ValidationError('Lịch đang chờ xác nhận chuyển khoản ngân hàng. Kiểm tra giao dịch đó trước khi trả thêm.')
     if row.deposits.filter(status="PENDING",zalopay_transaction__isnull=False).exists():
         raise ValidationError(_("Đang có giao dịch ZaloPay chờ kết quả. Hãy kiểm tra giao dịch đó trước.") if row.requires_full_food_payment else _("Cọc đang có giao dịch ZaloPay chờ kết quả. Hãy kiểm tra giao dịch đó trước."))
     pending=row.deposits.filter(status="PENDING",revision=row.revision).first()
