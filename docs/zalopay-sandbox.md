@@ -64,6 +64,10 @@ Lệnh xử lý tối đa 100 giao dịch pending/lần, giữ nguyên giao dị
 
 ### Đổi phương thức sau lỗi ngân hàng Sandbox
 
+Trang kết quả có nút **Thanh toán QR bằng ví Sandbox**: mở giao diện QR của chính `order` trong checkout URL đã được kiểm tra host/path. Không tạo giao dịch mới khi đổi sang QR. Tab kết quả được giữ để tiếp tục tra cứu và nhận PAID đã xác minh. QR chỉ dùng ứng dụng ZaloPay Sandbox; có liên kết hướng dẫn cài ví chính thức. Nút bị ẩn sau khi giao dịch hết hạn hoặc đã có trạng thái cuối.
+
+Nếu pending quá 90 giây, trang báo rõ chưa được xác nhận và hướng dẫn QR/đối soát khi bị trừ tiền. Truy vấn nền vẫn tiếp tục nhận kết quả về muộn nhưng không khóa nút với dòng “Đang kiểm tra…” mỗi lần chạy; trạng thái tải chỉ xuất hiện khi người dùng chủ động kiểm tra. Không suy diễn timeout thành thất bại hay thành công. Đây là đường thanh toán thay thế cần ví Sandbox, chưa phải bằng chứng đã sửa hệ thống xử lý thẻ của ZaloPay.
+
 Một lượt thanh toán ATM có thể trả `return_code=2`, `sub_return_code=-217` (`BANK_ERROR`), `amount=0` nhưng vẫn có `is_processing=true`. Đây là lỗi ngân hàng trong lượt thử, chưa phải xác nhận toàn bộ giao dịch đã kết thúc. Xem [bảng mã chính thức](https://docs.zalopay.vn/vi/docs/developer-tools/knowledge-base/status-codes/#query-orders-status).
 
 Trang kết quả giải thích mã lỗi và tiếp tục giữ `PENDING`. Sau khi hết hạn mở cổng, thu ngân có quyền thu tiền được xác nhận chưa thu và nhập lý do để đổi phương thức. Server truy vấn lại trước khi xử lý; chỉ chấp nhận thêm đúng bộ mã trên với số tiền 0 dạng số nguyên. Phản hồi thiếu số tiền, có số tiền dương, sai kiểu hoặc lỗi khác vẫn bị chặn. Trường hợp mã 3 và thất bại cuối cùng có `is_processing=false` giữ luồng hiện có.

@@ -6,7 +6,7 @@ No example merchant credentials are included in this module.
 import hashlib
 import hmac
 import json
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -121,3 +121,17 @@ def checkout_url(value):
     if url.scheme == "https" and url.netloc == "qcgateway.zalopay.vn":
         return value
     return ""
+
+
+def wallet_checkout_url(value):
+    """Open the wallet QR for the same provider order, without creating a charge."""
+    value = checkout_url(value)
+    if not value:
+        return ""
+    url = urlparse(value)
+    if url.path not in ('/openinapp', '/pay', '/pay/v2', '/pay/v2/', '/pay/v2/qr'):
+        return ""
+    orders = parse_qs(url.query).get('order', [])
+    if len(orders) != 1 or not orders[0] or len(orders[0]) > 1500:
+        return ""
+    return 'https://qcgateway.zalopay.vn/pay/v2/qr?' + urlencode({'order': orders[0]})

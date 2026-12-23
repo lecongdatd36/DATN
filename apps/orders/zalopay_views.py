@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -66,7 +67,10 @@ def serialize(row, request=None):
     return_url, auto_return = payment_destination(row, request) if request else ('', False)
     pending = row.status == 'PENDING'
     expired = pending and row.expires_at <= timezone.now()
+    waiting_too_long = pending and not expired and row.created_at <= timezone.now() - timedelta(seconds=90)
     message = _("Đã hết thời gian mở cổng thanh toán. ZaloPay chưa trả kết quả cuối cùng. Kiểm tra lại giao dịch hoặc liên hệ người quản lý để đối soát; chưa thu thêm tiền cho đơn này.") if expired else row.last_error
+    if waiting_too_long and not message:
+        message = _("ZaloPay chưa xác nhận thanh toán sau 90 giây. Nếu cổng thẻ quay vòng, bạn có thể mở QR của cùng giao dịch và dùng ví ZaloPay Sandbox. Chỉ xác nhận thành công khi hệ thống nhận kết quả; nếu tài khoản đã bị trừ tiền, giữ mã giao dịch để đối soát và không trả thêm.")
     if pending and zalopay_services.pending_bank_failure(row.response_data):
         message = _("ZaloPay báo lỗi ngân hàng (BANK_ERROR, mã -217), số tiền ghi nhận là 0. Giao dịch vẫn đang được phía ZaloPay xử lý.")
         message += " " + (_("Đã hết hạn mở cổng. Nếu xác nhận chưa thu được tiền, thu ngân có thể dùng Đổi phương thức thanh toán; giao dịch cũ được giữ để đối soát khoản về muộn.")
@@ -76,10 +80,12 @@ def serialize(row, request=None):
         "sandbox": True,
         "message": message,
         "checkout_expired": expired, "auto_poll": pending and not expired,
+        "waiting_too_long": waiting_too_long,
         "expires_at": row.expires_at.isoformat(),
         "can_change_method": bool(expired and row.order_payment_id and request and has_order_permission(request.user, 'collect_payment')),
         "return_url": return_url, "auto_return": auto_return,
         "order_url": row.order_url if pending and not expired else "",
+        "wallet_url": zalopay.wallet_checkout_url(row.order_url) if pending and not expired else "",
         "result_url": reverse("zalopay:result", args=[row.token]),
         "query_url": reverse("zalopay:query", args=[row.token]),
         "state_url": reverse("zalopay:state", args=[row.token])}

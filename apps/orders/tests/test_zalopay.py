@@ -298,6 +298,48 @@ class ZaloPayOrderTests(FakeGatewayMixin, TestCase):
         self.assertFalse(state['auto_poll'])
         self.assertEqual(Payment.objects.count(), 1)
 
+    def test_wallet_qr_reuses_checkout_and_rejects_unrecognized_urls(self):
+        self.assertEqual(zalopay.wallet_checkout_url('https://qcgateway.zalopay.vn/openinapp?order=a%2Bb%3D'),
+            'https://qcgateway.zalopay.vn/pay/v2/qr?order=a%2Bb%3D')
+        for url in ('https://example.com/openinapp?order=a',
+                'https://qcgateway.zalopay.vn.evil.example/openinapp?order=a',
+                'https://qcgateway.zalopay.vn/unknown?order=a',
+                'https://qcgateway.zalopay.vn/openinapp?order=a&order=b',
+                'https://qcgateway.zalopay.vn/openinapp?other=a'):
+            with self.subTest(url=url):
+                self.assertEqual(zalopay.wallet_checkout_url(url), '')
+
+    def test_delayed_checkout_offers_same_order_qr_and_still_accepts_verified_payment(self):
+        row = self.create()
+        ZaloPayTransaction.objects.filter(pk=row.pk).update(created_at=row.created_at-timedelta(seconds=91))
+        self.client.force_login(self.users['CASHIER'])
+        self.gateway.reset_mock()
+        state = self.client.get(reverse('zalopay:state', args=[row.token])).json()
+        self.assertTrue(state['waiting_too_long'])
+        self.assertTrue(state['auto_poll'])
+        self.assertEqual(state['status'], 'PENDING')
+        self.assertIn('90 giây', state['message'])
+        self.assertEqual(state['wallet_url'], 'https://qcgateway.zalopay.vn/pay/v2/qr?order=test')
+        page = self.client.get(reverse('zalopay:result', args=[row.token]))
+        self.assertContains(page, 'Thanh toán QR bằng ví Sandbox')
+        self.assertContains(page, '90 giây')
+        self.assertEqual(self.create(self.order).pk, row.pk)
+        self.gateway.assert_not_called()
+        self.assertFalse(Payment.objects.exists())
+        self.gateway.return_value = response({'return_code':1, 'amount':int(row.amount), 'zp_trans_id':261110000000999})
+        settled = self.client.post(reverse('zalopay:query', args=[row.token])).json()
+        self.assertEqual(settled['status'], 'PAID')
+        self.assertEqual(settled['wallet_url'], '')
+        self.assertFalse(settled['waiting_too_long'])
+        self.assertEqual(Payment.objects.count(), 1)
+
+    def test_wallet_qr_disappears_after_checkout_expires(self):
+        row = self.create()
+        ZaloPayTransaction.objects.filter(pk=row.pk).update(expires_at=row.created_at-timedelta(seconds=1))
+        state = self.client.get(reverse('zalopay:state', args=[row.token])).json()
+        self.assertEqual(state['wallet_url'], '')
+        self.assertFalse(state['waiting_too_long'])
+
     def expired_payment(self):
         row = self.create()
         ZaloPayTransaction.objects.filter(pk=row.pk).update(expires_at=row.created_at-timedelta(seconds=1))

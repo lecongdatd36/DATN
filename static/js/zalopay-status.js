@@ -6,6 +6,7 @@ var cqTranslate_zalopay_status = window.gettext || (text => text);
   const button = form.querySelector('button');
   const message = root.querySelector('[data-payment-message]');
   const gateway = root.querySelector('[data-open-gateway]');
+  const wallet = root.querySelector('[data-open-wallet]');
   const terminal = () => ['PAID', 'REVIEW', 'FAILED', 'ABANDONED'].includes(root.dataset.status);
   const canPoll = () => !terminal() && root.dataset.autoPoll !== 'false';
   let busy = false;
@@ -17,12 +18,14 @@ var cqTranslate_zalopay_status = window.gettext || (text => text);
     ABANDONED: cqTranslate_zalopay_status('Đã đổi phương thức thanh toán. Trở về bàn để chọn cách thanh toán khác.'),
     PENDING: cqTranslate_zalopay_status('Chưa xác minh được thanh toán. Giữ mã giao dịch và tiếp tục chờ hoặc truy vấn lại.')
   };
-  async function refresh(query = false) {
+  async function refresh(query = false, interactive = false) {
     if (busy || document.hidden) return;
     busy = true;
-    button.disabled = true;
-    button.textContent = cqTranslate_zalopay_status('Đang kiểm tra…');
-    root.setAttribute('aria-busy', 'true');
+    if (interactive) {
+      button.disabled = true;
+      button.textContent = cqTranslate_zalopay_status('Đang kiểm tra…');
+      root.setAttribute('aria-busy', 'true');
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 25000);
     try {
@@ -44,6 +47,11 @@ var cqTranslate_zalopay_status = window.gettext || (text => text);
       if (changeMethod) changeMethod.hidden = !state.can_change_method;
       gateway.hidden = !state.order_url;
       if (state.order_url) gateway.href = state.order_url;
+      if (wallet) {
+        wallet.hidden = !state.wallet_url;
+        if (state.wallet_url) wallet.href = state.wallet_url;
+        root.querySelector('[data-wallet-help]').hidden = !state.wallet_url;
+      }
       if (state.return_url) {
         const target = new URL(state.return_url, location.origin);
         if (target.origin === location.origin) {
@@ -56,7 +64,7 @@ var cqTranslate_zalopay_status = window.gettext || (text => text);
       : cqTranslate_zalopay_status('Chưa kết nối được máy chủ. Giữ mã giao dịch để kiểm tra lại.'); }
     finally { clearTimeout(timeout);busy = false;button.textContent = idleLabel;root.removeAttribute('aria-busy');button.disabled = ['PAID', 'REVIEW'].includes(root.dataset.status); }
   }
-  form.addEventListener('submit', event => { event.preventDefault(); refresh(true); });
+  form.addEventListener('submit', event => { event.preventDefault(); refresh(true, true); });
   setInterval(() => { if (canPoll()) refresh(); }, 5000);
   setInterval(() => { if (canPoll()) refresh(true); }, 30000);
   // A LAN/localhost callback cannot be reached by ZaloPay. Verify immediately
