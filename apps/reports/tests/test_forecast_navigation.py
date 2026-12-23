@@ -30,7 +30,8 @@ class ForecastNavigationTests(TestCase):
         self.assertEqual(response.context['forecast_total'],161)
         self.assertEqual(len(response.context['forecast_chart']),7)
         self.assertContains(response,'Nhịp phục vụ sắp tới')
-        self.assertContains(response,'Dữ liệu mô phỏng')
+        self.assertContains(response,'Dự báo thực nghiệm')
+        self.assertNotContains(response,'Dữ liệu mô phỏng')
         self.assertIn('no-store',response['Cache-Control'])
 
     def test_new_forecast_link_does_not_grant_report_permission(self):
