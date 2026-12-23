@@ -148,6 +148,13 @@ LOGGING = {
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "loggers": {
+        # Production errors must reach container logs even with DEBUG=False.
+        # Django's default console handler only emits while DEBUG is enabled.
+        "django.request": {
+            "handlers": ["console"],
+            "level": "ERROR",
+            "propagate": False,
+        },
         "qlnh.performance": {
             "handlers": ["console"],
             "level": "WARNING",
