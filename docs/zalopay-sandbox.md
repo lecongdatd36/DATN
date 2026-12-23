@@ -62,6 +62,14 @@ Lệnh xử lý tối đa 100 giao dịch pending/lần, giữ nguyên giao dị
 - API ZaloPay yêu cầu thời hạn giao dịch mới ít nhất 300 giây. Khi giữ chỗ còn dưới 5 phút, trang lịch giải thích rõ và vô hiệu hóa tạo giao dịch ZaloPay mới; server vẫn kiểm tra lại khi POST. Không tự gia hạn giữ bàn hay đổi giờ hẹn. Giao dịch đã tạo trước đó vẫn có liên kết tiếp tục/truy vấn đến đúng hạn hiện có. Các lỗi đồng ý điều kiện, revision và hạn thanh toán được báo cụ thể, không gộp thành lỗi cấu hình chung.
 - Hoàn tiền vẫn theo quy trình đối soát hiện có; chưa tích hợp API hoàn tiền ZaloPay. Không xử lý hóa đơn đã có khoản thu một phần qua cổng mới.
 
+### Đổi phương thức sau lỗi ngân hàng Sandbox
+
+Một lượt thanh toán ATM có thể trả `return_code=2`, `sub_return_code=-217` (`BANK_ERROR`), `amount=0` nhưng vẫn có `is_processing=true`. Đây là lỗi ngân hàng trong lượt thử, chưa phải xác nhận toàn bộ giao dịch đã kết thúc. Xem [bảng mã chính thức](https://docs.zalopay.vn/vi/docs/developer-tools/knowledge-base/status-codes/#query-orders-status).
+
+Trang kết quả giải thích mã lỗi và tiếp tục giữ `PENDING`. Sau khi hết hạn mở cổng, thu ngân có quyền thu tiền được xác nhận chưa thu và nhập lý do để đổi phương thức. Server truy vấn lại trước khi xử lý; chỉ chấp nhận thêm đúng bộ mã trên với số tiền 0 dạng số nguyên. Phản hồi thiếu số tiền, có số tiền dương, sai kiểu hoặc lỗi khác vẫn bị chặn. Trường hợp mã 3 và thất bại cuối cùng có `is_processing=false` giữ luồng hiện có.
+
+Đổi phương thức ghi `ABANDONED`, hủy yêu cầu thanh toán cũ ở phía ứng dụng và lưu lý do/mã lỗi trong nhật ký; không khẳng định đã hủy giao dịch ở ZaloPay. Nếu callback/query xác nhận tiền về sau đó, giao dịch chuyển `REVIEW` để đối soát, không ghi thêm phiếu thu cho hóa đơn đã thu bằng cách khác.
+
 ## Migration và kiểm tra
 
 Migration `orders.0022_zalopay_sandbox` tạo bảng mới; thay đổi choices của `Payment.method` không phát sinh SQL sửa dữ liệu. Đã áp dụng trên PostgreSQL local sau khi kiểm tra kế hoạch chỉ có migration này. Fingerprint toàn bộ hàng của các bảng order, order item, invoice, payment, online payment, reservation, deposit và refund trước/sau không đổi. Không chạy migration trên DB remote/production.

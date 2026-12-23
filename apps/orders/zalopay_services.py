@@ -152,6 +152,18 @@ def _safe_response(result):
     return {key: result[key] for key in ("return_code", "sub_return_code", "amount", "zp_trans_id", "is_processing") if key in result}
 
 
+def pending_bank_failure(result):
+    """Recognize the Sandbox bank error without treating it as a final status.
+
+    A -217 bank attempt can fail while the overall checkout stays processing.
+    Only a zero received amount permits cashier-confirmed recovery after expiry.
+    """
+    return (type(result.get('return_code')) is int and result['return_code'] == 2
+            and type(result.get('sub_return_code')) is int and result['sub_return_code'] == -217
+            and result.get('is_processing') is True
+            and type(result.get('amount')) is int and result['amount'] == 0)
+
+
 def _fail(row):
     row.status = "FAILED"
     if row.order_payment_id:
@@ -307,7 +319,8 @@ def abandon_order_payment(*, actor, token, reason, confirm_unpaid=False):
         row = ZaloPayTransaction.objects.select_for_update().get(token=token)
         if row.status != 'PENDING':
             return row  # A callback/query may have settled it while checking.
-        if row.response_data.get('return_code') != 3:
+        bank_failure = pending_bank_failure(row.response_data)
+        if row.response_data.get('return_code') != 3 and not bank_failure:
             raise ValidationError('Chưa lấy được trạng thái hợp lệ từ ZaloPay. Giữ giao dịch để kiểm tra lại.')
         payment = OnlinePayment.objects.select_for_update().get(pk=row.order_payment_id)
         order = Order.objects.select_for_update().get(pk=payment.order_id)
@@ -318,7 +331,8 @@ def abandon_order_payment(*, actor, token, reason, confirm_unpaid=False):
         row.save(update_fields=('status', 'last_error', 'updated_at'))
         payment.status = OnlinePayment.Status.CANCELLED
         payment.save(update_fields=('status', 'updated_at'))
+        provider_result = 'mã 2, mã phụ -217, số tiền 0' if bank_failure else 'mã 3'
         services._log(actor, order, 'Đổi phương thức thanh toán',
-            f'{row.app_trans_id}; hết hạn {row.expires_at.isoformat()}; ZaloPay trả mã 3. '
+            f'{row.app_trans_id}; hết hạn {row.expires_at.isoformat()}; ZaloPay trả {provider_result}. '
             f'Thu ngân xác nhận chưa thu được tiền. Lý do: {reason}. Giữ giao dịch để đối soát khoản về muộn.')
         return row

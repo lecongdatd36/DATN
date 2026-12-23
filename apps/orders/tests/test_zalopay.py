@@ -330,8 +330,11 @@ class ZaloPayOrderTests(FakeGatewayMixin, TestCase):
         self.assertEqual(invoice.status,'PAID')
         self.assertEqual(Payment.objects.count(),1)
 
-    def assert_late_money_review(self, collect_cash):
+    def assert_late_money_review(self, collect_cash, bank_failure=False):
         row=self.expired_payment()
+        if bank_failure:
+            self.gateway.return_value = response({
+                'return_code': 2, 'sub_return_code': -217, 'amount': 0, 'is_processing': True})
         self.change_method(row)
         if collect_cash:
             services.process_payment(actor=self.users['CASHIER'],order_id=self.order.pk,payment_method='CASH')
@@ -350,6 +353,89 @@ class ZaloPayOrderTests(FakeGatewayMixin, TestCase):
 
     def test_changed_method_then_late_money_never_pays_the_order_twice(self):
         self.assert_late_money_review(True)
+
+    def test_bank_failure_late_money_before_collection_goes_to_review(self):
+        self.assert_late_money_review(False, bank_failure=True)
+
+    def test_bank_failure_late_money_after_cash_never_pays_the_order_twice(self):
+        self.assert_late_money_review(True, bank_failure=True)
+
+    def test_bank_failure_explains_pending_before_and_after_expiry_without_settling(self):
+        row = self.create()
+        ZaloPayTransaction.objects.filter(pk=row.pk).update(response_data={
+            'return_code': 2, 'sub_return_code': -217, 'amount': 0, 'is_processing': True})
+        self.gateway.reset_mock()
+        self.client.force_login(self.users['CASHIER'])
+        state_url = reverse('zalopay:state', args=[row.token])
+        page_url = reverse('zalopay:result', args=[row.token])
+        state = self.client.get(state_url).json()
+        self.assertEqual(state['status'], 'PENDING')
+        self.assertIn('BANK_ERROR, mã -217', state['message'])
+        self.assertFalse(state['can_change_method'])
+        self.assertContains(self.client.get(page_url), 'BANK_ERROR, mã -217')
+        with self.assertRaises(ValidationError):
+            self.change_method(row)
+        ZaloPayTransaction.objects.filter(pk=row.pk).update(expires_at=row.created_at-timedelta(seconds=1))
+        state = self.client.get(state_url).json()
+        self.assertEqual(state['status'], 'PENDING')
+        self.assertIn('Đổi phương thức thanh toán', state['message'])
+        self.assertTrue(state['can_change_method'])
+        self.assertFalse(state['auto_poll'])
+        self.assertContains(self.client.get(page_url), 'BANK_ERROR, mã -217')
+        self.gateway.assert_not_called()
+        self.assertFalse(Payment.objects.exists())
+        self.assertFalse(Invoice.objects.exists())
+
+    def test_confirmed_change_after_expired_bank_failure_preserves_transaction_and_audit(self):
+        row = self.expired_payment()
+        self.gateway.return_value = response({
+            'return_code': 2, 'sub_return_code': -217, 'amount': 0, 'is_processing': True})
+        self.client.force_login(self.users['CASHIER'])
+        result = self.client.post(reverse('zalopay:change_method', args=[row.token]), {
+            'reason': 'Khach chua thanh toan, chuyen tien mat', 'confirm_unpaid': 'yes'})
+        self.assertRedirects(result, reverse('sales:workspace')+f'?order={self.order.pk}#sales-order',
+                             fetch_redirect_response=False)
+        row.refresh_from_db()
+        row.order_payment.refresh_from_db()
+        self.assertEqual(row.status, 'ABANDONED')
+        self.assertEqual(row.order_payment.status, 'CANCELLED')
+        self.assertEqual(self.gateway.call_count, 1)
+        self.assertEqual(ZaloPayTransaction.objects.count(), 1)
+        self.assertIn('mã phụ -217', OrderActivityLog.objects.get(
+            order=self.order, action='Đổi phương thức thanh toán').description)
+        self.assertFalse(Payment.objects.exists())
+        self.assertFalse(Invoice.objects.exists())
+
+    def test_bank_failure_change_requires_confirmation_and_cashier_permission(self):
+        row = self.expired_payment()
+        self.gateway.return_value = response({
+            'return_code': 2, 'sub_return_code': -217, 'amount': 0, 'is_processing': True})
+        with self.assertRaises(ValidationError):
+            zalopay_services.abandon_order_payment(actor=self.users['CASHIER'], token=row.token,
+                reason='Customer has not paid', confirm_unpaid=False)
+        self.client.force_login(self.users['WAITER'])
+        result = self.client.post(reverse('zalopay:change_method', args=[row.token]), {
+            'reason': 'Customer has not paid', 'confirm_unpaid': 'yes'})
+        self.assertEqual(result.status_code, 403)
+        self.gateway.assert_not_called()
+        row.refresh_from_db()
+        self.assertEqual(row.status, 'PENDING')
+
+    def test_bank_failure_change_rejects_missing_or_nonzero_money_and_unknown_responses(self):
+        row = self.expired_payment()
+        for changes in ({'amount': None}, {'amount': False}, {'amount': '0'}, {'amount': 1000},
+                        {'sub_return_code': -402}, {'is_processing': 'true'}, {'is_processing': None}):
+            with self.subTest(changes=changes):
+                self.gateway.return_value = response({
+                    'return_code': 2, 'sub_return_code': -217, 'amount': 0, 'is_processing': True, **changes})
+                with self.assertRaises(ValidationError):
+                    self.change_method(row)
+                row.refresh_from_db()
+                row.order_payment.refresh_from_db()
+                self.assertEqual(row.status, 'PENDING')
+                self.assertEqual(row.order_payment.status, 'PENDING')
+        self.assertFalse(Payment.objects.exists())
+        self.assertFalse(Invoice.objects.exists())
 
     def test_change_method_requires_expiry_acknowledgement_permission_and_valid_response(self):
         row=self.create()
