@@ -94,7 +94,8 @@ def create(request):
         details["area"]=""
         from_storefront=bool(draft.get("from_storefront") and any(str(value or "0")!="0" for key,value in draft.get("cart",{}).items() if key.startswith(("qty_","cqty_"))))
         request.session["reservation_draft"]={"flow":"preorder" if from_storefront else "undecided","details":details,
-            "cart":draft.get("cart",{}),"from_storefront":from_storefront,"needs_table_selection":True}
+            "cart":draft.get("cart",{}),"from_storefront":from_storefront,"needs_table_selection":True,
+            "food_prepayment":False}
         return private_response(redirect("online_reservations:select_table"))
     return private_response(render(request,"reservations/create.html",{"form":form,"step":"details",
         "storefront_cart_ready":bool(draft.get("from_storefront") and draft.get("cart")),**flow_context("undecided")}))
@@ -149,7 +150,8 @@ def preorder_choice(request):
         flow="preorder" if form.cleaned_data["decision"]=="yes" else "table"
         request.session["reservation_draft"]={**draft,"flow":flow,
             "details":{**draft["details"],"mode":form.cleaned_data["mode"]},
-            "cart":draft.get("cart",{}) if flow=="preorder" else {}}
+            "cart":draft.get("cart",{}) if flow=="preorder" else {},
+            "food_prepayment":False}
         return private_response(redirect("online_reservations:menu" if flow=="preorder" else "online_reservations:review"))
     return private_response(render(request,"reservations/choose.html",{"form":form,"details":details.cleaned_data,
         "step":"choice",**flow_context(draft.get("flow","undecided"))}))
@@ -167,7 +169,7 @@ def submit_legacy(request,policy):
     return private_response(render(request,"reservations/review.html",{**review_context(form,policy),**flow_context(flow)}))
 
 
-def save_reservation(request,form):
+def save_reservation(request,form,*,food_prepayment=False):
     if form.is_valid():
         data=form.cleaned_data
         try:
@@ -175,7 +177,8 @@ def save_reservation(request,form):
                 duration_minutes=data.get("duration_minutes") or form.default_minutes,mode=data["mode"],items=form.selected_items(),
                 request_key=data["request_key"],source_digest=salted_hmac("reservation.source",request.session.session_key,algorithm="sha256").hexdigest(),
                 area_id=data["area"].pk if data["area"] else None,note=data["note"],seating_need=data.get("seating_need", "STANDARD"),
-                preferred_table_id=data["preferred_table"].pk if data.get("preferred_table") else None)
+                preferred_table_id=data["preferred_table"].pk if data.get("preferred_table") else None,
+                food_prepayment=food_prepayment)
         except ValidationError as error:
             form.add_error(None,error)
         else:
@@ -205,9 +208,15 @@ def menu(request):
     mode=details.cleaned_data["mode"]
     form=PreorderCartForm(request.POST if request.method=="POST" else draft.get("cart") or None,mode=mode)
     if request.method=="POST":
+        cart_data={key:request.POST.get(key,"") for key in form.fields}
+        if request.POST.get("action") in ("arrival-prepay", "arrival-deposit") and mode=="READY":
+            request.session["reservation_draft"]={**draft,"flow":"preorder",
+                "details":{**draft["details"],"mode":"TABLE"},"cart":cart_data,"food_prepayment":False}
+            messages.info(request,_("Cả giỏ sẽ được chế biến khi khách đến. Cọc 50% tiền món thay cho cọc bàn; phần còn lại thanh toán tại nhà hàng."))
+            return private_response(redirect("online_reservations:menu"))
         valid=form.is_valid()
         # Keep quantities and notes, even when returning to fix the visit details.
-        request.session["reservation_draft"]={**draft,"cart":{key:request.POST.get(key,"") for key in form.fields}}
+        request.session["reservation_draft"]={**draft,"cart":cart_data}
         if request.POST.get("action")=="choice":
             return private_response(redirect("online_reservations:choice"))
         if request.POST.get("action")=="back":
@@ -219,7 +228,7 @@ def menu(request):
         "categories":categories,"step":"menu",**flow_context("preorder")}))
 
 
-def review_context(form,policy):
+def review_context(form,policy,*,food_prepayment=False):
     # Bind on GET too so summaries use the same validation as final submission.
     form.is_valid()
     rows=[]
@@ -236,8 +245,10 @@ def review_context(form,policy):
             combo_rows.append({**row,"count":quantity,"line_total":row["combo"].price*quantity,
                 "item_note":form.cleaned_data.get(row["note"].name,"")})
     total+=sum(row["line_total"] for row in combo_rows)
+    mode=form.cleaned_data.get("mode", "TABLE")
     quote = services.deposit_quote(policy=policy, party_size=form.cleaned_data.get("party_size", 1),
-        mode=form.cleaned_data.get("mode", "TABLE"), subtotal=total, seating_need=form.cleaned_data.get("seating_need", "STANDARD"))
+        mode=mode, subtotal=total, seating_need=form.cleaned_data.get("seating_need", "STANDARD"),
+        food_prepayment=food_prepayment and mode=="TABLE" and bool(rows or combo_rows))
     return {"form":form,"policy":policy,"selected_rows":rows,"total":total,"step":"review","agree_checked":bool(form.cleaned_data.get("agree")),
         "details":form.cleaned_data,"selected_combos":combo_rows,"deposit_quote":quote,
         "seating_need_label":dict(Reservation._meta.get_field("seating_need").choices).get(form.cleaned_data.get("seating_need", "STANDARD")),
@@ -263,10 +274,14 @@ def review(request):
     data={**draft["details"],**cart_data,"mode":details.cleaned_data["mode"],
         "agree":request.POST.get("agree","") if request.method=="POST" else ""}
     form=OnlineForm(data)
+    if flow=="preorder" and details.cleaned_data["mode"]=="READY":
+        form.fields["agree"].label=_("Tôi đồng ý thanh toán toàn bộ tiền món sau khi nhà hàng chốt món và giữ chỗ.")
+    elif flow=="preorder":
+        form.fields["agree"].label=_("Tôi đồng ý cọc 50% tiền món thay cho cọc bàn; khoản cọc được trừ vào hóa đơn khi đến.")
     if request.method!="POST":
         form.fields["agree"].required=False
     if request.method=="POST" and form.is_valid():
-        response=save_reservation(request,form)
+        response=save_reservation(request,form,food_prepayment=False)
         if response:
             return response
     context={**review_context(form,services.policy_snapshot()),**flow_context(flow)}
@@ -321,7 +336,8 @@ def detail(request,token):
                 services.accept_offer(token=token,revision=int(request.POST.get("revision","0")))
             elif action=="pay":
                 if request.POST.get("agree")!="yes":
-                    raise ValidationError(_("Cần đồng ý điều kiện thanh toán/hủy trước khi trả cọc."))
+                    payment_name=_("thanh toán trước") if row.requires_full_food_payment else _("trả cọc")
+                    raise ValidationError(_("Cần đồng ý điều kiện thanh toán/hủy trước khi %(payment_name)s.") % {"payment_name":payment_name})
                 revision=int(request.POST.get("revision","0"))
                 if revision != row.revision:
                     raise ValidationError(_("Thông tin đặt bàn đã thay đổi. Vui lòng tải lại trước khi thanh toán."))
@@ -331,7 +347,7 @@ def detail(request,token):
                 return deposit_create(request, token)
             elif action in ("CHANGE","CANCEL"):
                 services.customer_message(token=token,kind=action,text=request.POST.get("text",""))
-                messages.success(request,_("Đã gửi yêu cầu. Nhà hàng cần xác minh trước khi thay đổi lịch/tiền cọc."))
+                messages.success(request,_("Đã gửi yêu cầu. Nhà hàng cần xác minh trước khi thay đổi lịch hoặc khoản thanh toán."))
             else:
                 raise ValidationError(_("Thao tác không hợp lệ."))
         except ImproperlyConfigured:
@@ -428,7 +444,7 @@ def manage_detail(request,pk):
             messages.success(request,_("Đã lưu xử lý yêu cầu."))
         return redirect("online_reservations:manage_detail",pk=pk)
     return render(request,"reservations/manage_detail.html",{"reservation":row,"form":form,
-        "can_waive_deposit": can_manage_accounts(request.user) and row.deposit_required > 0 and row.status in ("WAITING", "REVIEW", "OFFER") and not row.received and not row.deposits.filter(status="PENDING").exists(),
+        "can_waive_deposit": can_manage_accounts(request.user) and row.deposit_required > 0 and not row.requires_full_food_payment and row.status in ("WAITING", "REVIEW", "OFFER") and not row.received and not row.deposits.filter(status="PENDING").exists(),
         "archived_items":PreorderItem._base_manager.filter(reservation=row,is_active=False)})
 
 

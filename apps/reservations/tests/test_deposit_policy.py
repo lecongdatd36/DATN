@@ -16,8 +16,8 @@ from . import test_reservations as fixtures
 
 
 class DepositQuoteTests(SimpleTestCase):
-    policy = {"deposit_policy_version": 2, "table_deposit": 100000,
-              "ready_percent": 50, "deposit_min_guests": 6}
+    policy = {"deposit_policy_version": 3, "table_deposit": 100000,
+              "deposit_min_guests": 6}
 
     def quote(self, **kwargs):
         return deposit_quote(policy=self.policy, party_size=kwargs.pop("party_size", 4), **kwargs)
@@ -25,7 +25,7 @@ class DepositQuoteTests(SimpleTestCase):
     def test_groups_of_one_to_five_do_not_pay_a_table_deposit(self):
         for count in range(1, 6):
             with self.subTest(count=count):
-                quote = self.quote(party_size=count, subtotal=800000)
+                quote = self.quote(party_size=count)
                 self.assertEqual((quote["amount"], quote["rule"]), (0, "SMALL_GROUP"))
 
     def test_six_guests_and_above_require_the_configured_deposit(self):
@@ -41,9 +41,33 @@ class DepositQuoteTests(SimpleTestCase):
                 self.assertEqual((quote["amount"], quote["rule"]), (100000, need))
                 self.assertTrue(quote["needs_review"])
 
-    def test_ready_food_uses_percentage_instead_of_an_additional_table_deposit(self):
+    def test_ready_food_requires_full_subtotal_instead_of_an_additional_table_deposit(self):
         quote = self.quote(mode="READY", party_size=8, subtotal=400001, seating_need="PRIVATE")
+        self.assertEqual((quote["amount"], quote["rule"]), (Decimal(400001), "READY_FULL"))
+
+    def test_existing_ready_snapshot_keeps_its_original_percentage(self):
+        policy = {**self.policy, "deposit_policy_version": 2, "ready_percent": 50}
+        quote = deposit_quote(policy=policy, party_size=8, mode="READY", subtotal=400001)
         self.assertEqual((quote["amount"], quote["rule"]), (Decimal(200001), "READY"))
+        table_quote = deposit_quote(policy=policy, party_size=4, mode="TABLE", subtotal=400000)
+        self.assertEqual((table_quote["amount"], table_quote["rule"]), (0, "SMALL_GROUP"))
+
+    def test_arrival_food_requires_half_subtotal_instead_of_an_additional_table_deposit(self):
+        quote = self.quote(mode="TABLE", party_size=8, subtotal=400001, seating_need="PRIVATE")
+        self.assertEqual((quote["amount"], quote["rule"], quote["needs_review"]),
+                         (Decimal(200001), "FOOD_HALF", True))
+
+    def test_arrival_food_prepayment_replaces_the_table_deposit(self):
+        quote = self.quote(mode="TABLE", party_size=8, subtotal=400001, seating_need="PRIVATE",
+                           food_prepayment=True)
+        self.assertEqual((quote["amount"], quote["rule"], quote["needs_review"]),
+                         (Decimal(400001), "FOOD_PREPAY", True))
+
+    def test_arrival_food_prepayment_requires_a_nonzero_table_order(self):
+        for kwargs in ({"mode": "READY", "subtotal": 400000, "food_prepayment": True},
+                       {"mode": "TABLE", "subtotal": 0, "food_prepayment": True}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValidationError):
+                self.quote(**kwargs)
 
     def test_old_snapshots_keep_the_original_fixed_deposit(self):
         policy = {key: value for key, value in self.policy.items() if key != "deposit_policy_version"}
@@ -95,10 +119,23 @@ class DepositPolicyFlowTests(TestCase):
         self.assertEqual(self.ingredient.stock_quantity, 10)
         self.assertEqual(self.table.status, "AVAILABLE")
 
-    def test_arrival_preorders_do_not_make_a_small_group_pay_for_ready_food(self):
+    def test_arrival_preorders_require_half_food_subtotal_for_small_groups(self):
         row = self.create_row(items=[{"dish_id": self.dish.pk, "quantity": 2}])
-        self.assertEqual((row.subtotal, row.deposit_required, row.status), (400000, 0, "CONFIRMED"))
+        self.assertEqual((row.subtotal, row.deposit_required, row.deposit_rule, row.status),
+                         (400000, 200000, "FOOD_HALF", "WAITING"))
         self.assertFalse(IngredientHold.objects.exists())
+
+    def test_arrival_food_prepayment_replaces_a_deposit_and_accepts_arrival_only_dishes(self):
+        arrival_only = fixtures.Dish.objects.create(code="ARRIVAL01", name="Chế biến khi đến",
+            category=self.category, unit=self.unit, price=50000)
+        row = self.create_row(party_size=8, items=[{"dish_id": arrival_only.pk, "quantity": 4}],
+                              food_prepayment=True)
+        self.assertEqual((row.mode, row.deposit_rule, row.subtotal, row.deposit_required, row.status),
+                         ("TABLE", "FOOD_PREPAY", 200000, 200000, "WAITING"))
+        self.assertEqual(row.items.get().dish_id, arrival_only.pk)
+        with self.assertRaises(ValidationError):
+            services.waive_deposit(actor=self.manager, reservation_id=row.pk, revision=row.revision,
+                                   reason="Không được miễn thanh toán")
 
     def test_group_booking_waits_for_deposit_and_expires_without_payment(self):
         row = self.create_row(party_size=6)
@@ -122,9 +159,9 @@ class DepositPolicyFlowTests(TestCase):
                 services.close_request(actor=self.manager, reservation_id=row.pk, revision=row.revision,
                                        action="cancel", reason="Kết thúc lượt kiểm thử", verified=True)
 
-    def test_ready_food_keeps_fifty_percent_deposit_for_small_groups(self):
+    def test_ready_food_requires_full_subtotal_for_small_groups(self):
         row = self.create_row(mode="READY", items=[{"dish_id": self.dish.pk, "quantity": 2}])
-        self.assertEqual((row.status, row.deposit_required, row.deposit_rule), ("REVIEW", 200000, "READY"))
+        self.assertEqual((row.status, row.deposit_required, row.deposit_rule), ("REVIEW", 400000, "READY_FULL"))
 
     def test_duplicate_free_booking_does_not_create_an_extra_hold(self):
         key = uuid4()

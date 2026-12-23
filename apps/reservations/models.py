@@ -12,14 +12,13 @@ class ReservationPolicy(models.Model):
     require_group_deposit = models.BooleanField("Yêu cầu cọc nhóm từ ngưỡng số khách", default=True)
     require_multiple_tables_deposit = models.BooleanField("Yêu cầu cọc khi ghép nhiều bàn", default=True)
     require_private_room_deposit = models.BooleanField("Yêu cầu cọc khi đặt phòng riêng", default=True)
-    ready_percent = models.PositiveSmallIntegerField("Cọc món chuẩn bị trước (%)", default=50)
     hold_minutes = models.PositiveSmallIntegerField("Phút giữ chỗ chờ cọc", default=10)
     offer_minutes = models.PositiveSmallIntegerField("Phút hiệu lực bản chốt", default=30)
     minimum_lead_minutes = models.PositiveSmallIntegerField("Đặt món sẵn trước ít nhất (phút)", default=60)
     free_cancel_hours = models.PositiveSmallIntegerField("Hủy giữ bàn miễn phí trước (giờ)", default=2)
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=models.Q(pk=1), name="reservation_policy_singleton"), models.CheckConstraint(condition=models.Q(ready_percent__gte=1, ready_percent__lte=100, hold_minutes__gte=1, offer_minutes__gte=1, table_deposit__gte=1), name="reservation_policy_ranges"),
+        constraints = [models.CheckConstraint(condition=models.Q(pk=1), name="reservation_policy_singleton"), models.CheckConstraint(condition=models.Q(hold_minutes__gte=1, offer_minutes__gte=1, table_deposit__gte=1), name="reservation_policy_ranges"),
             models.CheckConstraint(condition=models.Q(deposit_min_guests__gte=1, deposit_min_guests__lte=100), name="reservation_deposit_guest_threshold")]
 
 
@@ -85,6 +84,10 @@ class Reservation(models.Model):
     @property
     def code(self):
         return f"OL{self.pk:06d}"
+
+    @property
+    def requires_full_food_payment(self):
+        return self.deposit_rule in ("READY_FULL", "FOOD_PREPAY")
 
     @property
     def received(self):

@@ -4,24 +4,24 @@
 <div class="or-summary">
     <div><span>{% translate "Mã yêu cầu" %}</span><strong>{{ reservation.code }}</strong></div>
     <div><span>{% translate "Hình thức" %}</span><strong>{% if preorder_items %}{% translate "Đặt món trước ·" %} {{ reservation.get_mode_display|public_text }}{% else %}{% translate "Chỉ đặt bàn" %}{% endif %}</strong></div>
-    <div><span>{% translate "Trạng thái" %}</span><strong>{{ reservation.get_status_display|public_text }}</strong></div>
+    <div><span>{% translate "Trạng thái" %}</span><strong>{% if reservation.status == 'WAITING' and reservation.requires_full_food_payment %}{% translate "Chờ thanh toán tiền món" %}{% else %}{{ reservation.get_status_display|public_text }}{% endif %}</strong></div>
     <div><span>{% translate "Khách / liên hệ" %}</span><strong>{{ reservation.full_name }} · {{ reservation.phone }}</strong></div>
     <div><span>{% translate "Giờ đến" %}</span><strong>{{ reservation.starts_at|date:'d/m/Y H:i' }} · {{ reservation.party_size }} {% translate "khách" %}</strong></div>
     <div><span>{% translate "Nhu cầu bố trí bàn" %}</span><strong>{{ reservation.get_seating_need_display }}</strong></div>
     {% if reservation.booking %}<div><span>{% translate "Bàn đã giữ" %}</span><strong>{{ reservation.booking.table.code }} · {{ reservation.booking.table.location_label }}</strong></div>{% elif reservation.preferred_table %}<div><span>{% translate "Bàn khách chọn" %}</span><strong>{{ reservation.preferred_table.code }} · {{ reservation.preferred_table.location_label }}</strong></div>{% endif %}
     {% if reservation.prep_starts_at %}<div><span>{% translate "Bắt đầu chuẩn bị" %}</span><strong>{{ reservation.prep_starts_at|date:'d/m/Y H:i' }}</strong></div><div><span>{% translate "Sẵn sàng theo cam kết" %}</span><strong>{{ reservation.ready_by|date:'d/m/Y H:i' }}</strong></div>{% endif %}
     {% if preorder_items %}<div><span>{% translate "Tiền món" %} {% if reservation.mode == 'TABLE' %}{% translate "dự kiến" %}{% else %}{% translate "đã chốt" %}{% endif %}</span><strong>{{ reservation.subtotal|dong }}{% translate "đ" %}</strong></div>{% endif %}
-    <div><span>{% translate "Cọc yêu cầu" %}</span><strong>{% if reservation.deposit_waived_by_id %}{% translate "Được nhà hàng miễn cọc" %}{% elif reservation.deposit_required %}{{ reservation.deposit_required|dong }}{% translate "đ" %}{% else %}{% translate "Không yêu cầu cọc" %}{% endif %}</strong></div>
+    <div><span>{% if reservation.requires_full_food_payment %}{% translate "Tiền món cần thanh toán trước" %}{% elif reservation.deposit_rule == 'FOOD_HALF' %}{% translate "Cọc 50% tiền món" %}{% else %}{% translate "Cọc yêu cầu" %}{% endif %}</span><strong>{% if reservation.deposit_waived_by_id %}{% translate "Được nhà hàng miễn cọc" %}{% elif reservation.deposit_required %}{{ reservation.deposit_required|dong }}{% translate "đ" %}{% else %}{% translate "Không yêu cầu cọc" %}{% endif %}</strong></div>
     {% if reservation.deposit_required or reservation.received %}
-    <div><span>{% translate "Cọc đã nhận" %}</span><strong>{{ reservation.received|dong }}{% translate "đ" %}</strong></div>
+    <div><span>{% if reservation.requires_full_food_payment %}{% translate "Tiền món đã thanh toán" %}{% elif reservation.deposit_rule == 'FOOD_HALF' %}{% translate "Cọc tiền món đã nhận" %}{% else %}{% translate "Cọc đã nhận" %}{% endif %}</span><strong>{{ reservation.received|dong }}{% translate "đ" %}</strong></div>
     <div><span>{% translate "Đã hoàn / đã khấu trừ" %}</span><strong>{{ reservation.refunded|dong }}{% translate "đ /" %} {{ reservation.allocated|dong }}{% translate "đ" %}</strong></div>
-    <div><span>{% translate "Số dư cọc" %}</span><strong>{{ reservation.balance|dong }}{% translate "đ" %}</strong></div>
+    <div><span>{% if reservation.requires_full_food_payment %}{% translate "Số dư tiền món đã thanh toán" %}{% elif reservation.deposit_rule == 'FOOD_HALF' %}{% translate "Số dư cọc tiền món" %}{% else %}{% translate "Số dư cọc" %}{% endif %}</span><strong>{{ reservation.balance|dong }}{% translate "đ" %}</strong></div>
     {% endif %}
     {% if reservation.free_cancel_until %}<div><span>{% translate "Hạn hủy miễn phí" %}</span><strong>{{ reservation.free_cancel_until|date:'d/m/Y H:i' }}</strong></div>{% endif %}
 </div>
 {% if preorder_items and reservation.status == 'CONFIRMED' %}
 <p class="or-alert {% if reservation.mode == 'READY' %}or-ok{% endif %}">
-    {% if reservation.mode == 'TABLE' %}<strong>{% translate "Món đã được ghi nhận, chờ khách đến." %}</strong> {% translate "Lịch này chưa chốt giờ chuẩn bị trước; nhân viên sẽ chuyển món sang đơn phục vụ khi nhận khách." %}
+    {% if reservation.mode == 'TABLE' %}<strong>{% if reservation.requires_full_food_payment %}{% translate "Đã thanh toán trước toàn bộ tiền món." %}{% else %}{% translate "Món đã được ghi nhận, chờ khách đến." %}{% endif %}</strong> {% translate "Lịch này chưa chốt giờ chuẩn bị trước; nhân viên sẽ chuyển món sang đơn phục vụ khi nhận khách." %}
     {% else %}<strong>{% translate "Món đã có lịch chuẩn bị." %}</strong> {% translate "Bếp phát hành phiếu từ" %} {{ reservation.prep_starts_at|date:'d/m/Y H:i' }}{% translate ", cần sẵn lúc" %} {{ reservation.ready_by|date:'d/m/Y H:i' }}{% translate ". Trạng thái từng món ở bảng bên dưới." %}{% endif %}
 </p>
 {% endif %}

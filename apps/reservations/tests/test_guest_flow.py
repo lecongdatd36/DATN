@@ -171,6 +171,35 @@ class GuestReservationFlowTests(TestCase):
         self.assertContains(response, "Món hiện đã hết")
         self.assertFalse(Reservation.objects.exists())
 
+    def test_arrival_only_dish_can_switch_to_half_food_deposit(self):
+        self.assertRedirects(self.details(mode="READY", next_step="review"), reverse("online_reservations:menu"))
+        arrival_only = Dish.objects.create(code="ARRIVAL02", name="Món chỉ làm khi đến",
+            category=self.category, unit=self.unit, price=50000)
+        response = self.client.post(reverse("online_reservations:menu"), {
+            f"qty_{arrival_only.pk}": "2", f"note_{arrival_only.pk}": "Ít cay",
+            "action": "arrival-deposit",
+        })
+        self.assertRedirects(response, reverse("online_reservations:menu"))
+        draft = self.client.session["reservation_draft"]
+        self.assertEqual(draft["details"]["mode"], "TABLE")
+        self.assertFalse(draft["food_prepayment"])
+        self.assertContains(self.client.get(reverse("online_reservations:menu")),
+                            "Cọc bằng 50% tạm tính tiền món")
+        self.assertRedirects(self.client.post(reverse("online_reservations:menu"), {
+            f"qty_{arrival_only.pk}": "2", f"note_{arrival_only.pk}": "Ít cay",
+            "action": "review",
+        }), reverse("online_reservations:review"))
+        response = self.client.get(reverse("online_reservations:review"))
+        self.assertEqual((response.context["deposit_quote"]["amount"],
+                          response.context["deposit_quote"]["rule"]), (50000, "FOOD_HALF"))
+        self.assertContains(response, "Cọc 50% tiền món")
+        response = self.client.post(reverse("online_reservations:review"), {"agree": "on"})
+        row = Reservation.objects.get()
+        self.assertRedirects(response, reverse("online_reservations:detail", args=[row.access_token]))
+        self.assertEqual((row.mode, row.deposit_rule, row.subtotal, row.deposit_required, row.status),
+                         ("TABLE", "FOOD_HALF", 100000, 50000, "WAITING"))
+        self.assertEqual(row.items.get().note, "Ít cay")
+
     def test_review_rechecks_live_menu_and_ignores_posted_price(self):
         self.details()
         self.client.post(reverse("online_reservations:menu"), {f"qty_{self.dish.pk}": "1"})

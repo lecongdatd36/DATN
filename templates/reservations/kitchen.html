@@ -1,7 +1,7 @@
 {% extends 'reservations/staff_base.html' %}{% load menu_money %}
 {% block title %}Món đặt trước · QLNH{% endblock %}
 {% block reservation_staff %}
-<h1 class="h2">Món đặt trước đã xác nhận cọc</h1>
+<h1 class="h2">Món đặt trước đã xác nhận</h1>
 <p>Theo dõi món trước khi nhận khách. Món có lịch chuẩn bị được phát hành khi đến giờ; món chờ khách đến được chuyển sang đơn phục vụ khi nhân viên nhận khách.</p>
 <div class="or-menu">
 {% for item in items %}
@@ -13,7 +13,7 @@
         Giờ đến <strong>{{ item.reservation.starts_at|date:'d/m/Y H:i' }}</strong>{% if item.reservation.booking %} · Bàn {{ item.reservation.booking.table.code }}{% endif %}</p>
         {% if item.note %}<p>Ghi chú món: {{ item.note }}</p>{% endif %}
         {% if item.reservation.note %}<p>Ghi chú đặt bàn: {{ item.reservation.note }}</p>{% endif %}
-        <p>Cọc đã nhận: {{ item.reservation.received|dong }}đ</p>
+        <p>{% if item.reservation.requires_full_food_payment %}Tiền món đã thanh toán trước{% else %}Cọc đã nhận{% endif %}: {{ item.reservation.received|dong }}đ</p>
         {% if item.reservation.mode == 'READY' %}
             <p>Bắt đầu {{ item.reservation.prep_starts_at|date:'d/m/Y H:i' }} · cần sẵn {{ item.reservation.ready_by|date:'d/m/Y H:i' }}</p>
             <strong>{{ item.get_status_display }}</strong>
@@ -34,7 +34,7 @@
         {% if can_manage_reservations %}<a class="btn btn-outline-primary mt-3" href="{% url 'online_reservations:manage_detail' item.reservation.pk %}">Xem hồ sơ {{ item.reservation.code }}</a>{% endif %}
     </article>
 {% empty %}
-    <div class="or-card">Chưa có món đặt trước đã xác nhận cọc đang chờ nhận khách. Lịch chỉ đặt bàn, chưa cọc hoặc món đã chuyển sang đơn phục vụ không hiển thị ở đây.</div>
+    <div class="or-card">Chưa có món đặt trước đang chờ nhận khách. Lịch chỉ đặt bàn hoặc món đã chuyển sang đơn phục vụ không hiển thị ở đây.</div>
 {% endfor %}
 </div>
 {% endblock %}

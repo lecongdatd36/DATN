@@ -101,12 +101,12 @@ class PreorderCartForm(ItemsMixin, forms.Form):
             if row["dish"].status!="AVAILABLE":
                 self.add_error(row["quantity"].name,_("Món hiện đã hết. Vui lòng bỏ khỏi giỏ."))
             elif self.mode=="READY" and not row["advance_allowed"]:
-                self.add_error(row["quantity"].name,_("Món này chỉ chế biến khi khách đến. Vui lòng bỏ khỏi giỏ hoặc đổi cách chuẩn bị."))
+                self.add_error(row["quantity"].name,_("Món này chỉ chế biến khi khách đến. Để giữ món trong giỏ, hãy chuyển sang chế biến khi khách đến và đặt cọc 50% tiền món bên dưới."))
         for row in selected_combos:
             if not row["combo"].is_orderable:
                 self.add_error(row["quantity"].name,_("Combo có món hết/ngừng bán. Vui lòng chọn lại."))
             elif self.mode=="READY" and not row["advance_allowed"]:
-                self.add_error(row["quantity"].name,_("Có thành phần combo chưa cho phép chuẩn bị theo giờ."))
+                self.add_error(row["quantity"].name,_("Combo có món chỉ chế biến khi khách đến. Hãy chuyển sang chế biến khi khách đến và đặt cọc 50% tiền món bên dưới."))
         if not self.errors:
             expand_selections(self.selected_items())
         return data
@@ -159,7 +159,7 @@ class OfferForm(ItemsMixin, BootstrapFormMixin, forms.Form):
 class PolicyForm(BootstrapFormMixin,forms.ModelForm):
     class Meta:
         model=ReservationPolicy
-        fields=("table_deposit","deposit_min_guests","require_group_deposit","require_multiple_tables_deposit","require_private_room_deposit","ready_percent","hold_minutes","offer_minutes","minimum_lead_minutes","free_cancel_hours","allowed_dishes")
+        fields=("table_deposit","deposit_min_guests","require_group_deposit","require_multiple_tables_deposit","require_private_room_deposit","hold_minutes","offer_minutes","minimum_lead_minutes","free_cancel_hours","allowed_dishes")
 
     def clean(self):
         data=super().clean()

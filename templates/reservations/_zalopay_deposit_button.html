@@ -4,7 +4,7 @@
 {% elif not zalopay_enabled %}
     <button class="customer-button" type="button" disabled>{% translate "ZaloPay (chưa cấu hình)" %}</button>
 {% elif zalopay_can_create %}
-    <button class="customer-button" type="submit" formaction="{% url 'zalopay:deposit_create' reservation.access_token %}">{% translate "Thanh toán cọc qua ZaloPay" %}</button>
+    <button class="customer-button" type="submit" formaction="{% url 'zalopay:deposit_create' reservation.access_token %}">{% if reservation.requires_full_food_payment %}{% translate "Thanh toán toàn bộ tiền món qua ZaloPay" %}{% else %}{% translate "Thanh toán cọc qua ZaloPay" %}{% endif %}</button>
 {% else %}
     <button class="customer-button or-secondary" type="button" disabled>{% translate "ZaloPay: không đủ thời gian thanh toán" %}</button>
     <p class="or-alert" role="status">{% translate "Thời gian giữ chỗ còn dưới 5 phút. ZaloPay cần tối thiểu 5 phút để mở giao dịch mới. Vui lòng chọn lịch hẹn khác hoặc liên hệ nhà hàng." %}</p>

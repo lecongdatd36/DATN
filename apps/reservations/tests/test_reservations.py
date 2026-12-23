@@ -79,7 +79,7 @@ class ReservationTests(TestCase):
         with self.at(self.now):
             row=self.create_row()
             self.assertEqual(row.status,"WAITING")
-            self.assertEqual(row.deposit_required,100000)
+            self.assertEqual(row.deposit_required,200000)
             payment=self.pay(row)
             self.assertEqual(row.status,"CONFIRMED")
             self.assertEqual(row.booking.status,"CONFIRMED")
@@ -135,7 +135,7 @@ class ReservationTests(TestCase):
         row.refresh_from_db();payment.refresh_from_db()
         self.assertEqual(row.status,"EXPIRED")
         self.assertEqual(payment.status,"REVIEW")
-        self.assertEqual(row.received,100000)
+        self.assertEqual(row.received,200000)
         self.assertEqual(row.refunds.count(),1)
         self.assertEqual(other.status,"WAITING")
 
@@ -152,7 +152,7 @@ class ReservationTests(TestCase):
             self.assertIsNone(row.booking_id)
             services.accept_offer(token=row.access_token,revision=row.revision)
             row.refresh_from_db()
-            self.assertEqual(row.deposit_required,200000)
+            self.assertEqual(row.deposit_required,400000)
             self.assertEqual(services.held_quantities()[self.ingredient.pk],1)
         self.ingredient.refresh_from_db()
         self.assertEqual(self.ingredient.stock_quantity,10)
@@ -190,12 +190,12 @@ class ReservationTests(TestCase):
             orders.prepare_quick_payment(actor=self.manager,order_id=order.pk)
             quote=orders.payment_preview(order)
             self.assertEqual(quote["invoice_total"],400000)
-            self.assertEqual(quote["due"],300000)
+            self.assertEqual(quote["due"],200000)
             invoice=orders.process_payment(actor=self.manager,order_id=order.pk,payment_method="CASH")
             self.assertEqual(invoice.total,400000)
             self.assertEqual(invoice.paid_amount,400000)
-            self.assertEqual(invoice.payments.get(method="DEPOSIT").amount,100000)
-            self.assertEqual(invoice.payments.get(method="CASH").amount,300000)
+            self.assertEqual(invoice.payments.get(method="DEPOSIT").amount,200000)
+            self.assertEqual(invoice.payments.get(method="CASH").amount,200000)
             self.assertEqual(row.allocations.count(),1)
             with self.assertRaises(ValidationError):
                 orders.process_payment(actor=self.manager,order_id=order.pk,payment_method="CASH")
@@ -223,7 +223,7 @@ class ReservationTests(TestCase):
             with self.assertRaises(ValidationError):
                 services.manage_refund(actor=self.manager,reservation_id=row.pk,refund_id=refund.pk,action="complete",reason="Hoàn",verified=True)
             services.manage_refund(actor=self.manager,reservation_id=row.pk,refund_id=refund.pk,action="complete",reason="Hoàn về nguồn",bank_reference="BANK-PROOF",verified=True)
-            self.assertEqual(row.refunded,100000)
+            self.assertEqual(row.refunded,200000)
             with self.assertRaises(ValidationError):
                 services.manage_refund(actor=self.manager,reservation_id=row.pk,action="request",amount=1,reason="Lặp")
 
@@ -299,7 +299,10 @@ class ReservationTests(TestCase):
     def test_excess_deposit_leaves_refundable_balance_and_no_fake_cash(self):
         Dish.objects.filter(pk=self.dish.pk).update(price=50000)
         with self.at(self.now):
-            row=self.create_row(quantity=1);self.pay(row)
+            row=self.create_row(quantity=1)
+            row.deposit_required=100000
+            row.save(update_fields=("deposit_required",))
+            self.pay(row)
         with self.at(self.arrival):
             order=services.receive(actor=self.manager,reservation_id=row.pk,revision=row.revision)
             OrderItem.objects.filter(order=order).update(status="SERVED")
@@ -319,8 +322,8 @@ class ReservationTests(TestCase):
             OrderItem.objects.filter(order=order).update(status="SERVED")
             orders.prepare_quick_payment(actor=self.manager,order_id=order.pk)
             payment,url=orders.create_vnpay_payment(actor=self.manager,order_id=order.pk,return_url="https://test/",ip_address="127.0.0.1")
-            self.assertEqual(payment.amount,300000)
-            self.assertEqual(payment.deposit_amount,100000)
+            self.assertEqual(payment.amount,200000)
+            self.assertEqual(payment.deposit_amount,200000)
             params={"vnp_TxnRef":payment.txn_ref,"vnp_Amount":str(int(payment.amount*100)),"vnp_ResponseCode":"00","vnp_TransactionStatus":"00"}
             self.assertEqual(orders.process_vnpay_ipn(params=params)[0],"00")
             self.assertEqual(Invoice.objects.get(order=order).total,400000)
@@ -342,7 +345,7 @@ class ReservationTests(TestCase):
             self.assertEqual(row.status,"CONFIRMED")
             self.assertNotEqual(row.booking_id,old_booking_id)
             self.assertEqual(row.deposits.count(),1)
-            self.assertEqual(row.received,100000)
+            self.assertEqual(row.received,200000)
 
     def test_shared_vnpay_ipn_dispatches_deposit_without_login(self):
         with self.at(self.now):
@@ -361,9 +364,9 @@ class ReservationTests(TestCase):
             orders.cancel_table_order(actor=self.manager,order_id=order.pk,expected_revision=order.revision,reason="Khách đổi kế hoạch")
             row.refresh_from_db()
             self.assertEqual(row.status,"CANCELLED")
-            self.assertEqual(row.balance,100000)
-            refund=services.manage_refund(actor=self.manager,reservation_id=row.pk,action="request",amount=100000,reason="Quản lý xử lý ngoại lệ")
-            self.assertEqual(refund.amount,100000)
+            self.assertEqual(row.balance,200000)
+            refund=services.manage_refund(actor=self.manager,reservation_id=row.pk,action="request",amount=200000,reason="Quản lý xử lý ngoại lệ")
+            self.assertEqual(refund.amount,200000)
 
     def test_code_and_phone_lookup_does_not_disclose_private_link_or_payment(self):
         with self.at(self.now):
@@ -383,8 +386,8 @@ class ReservationTests(TestCase):
             row=self.create_row(source_digest=digest);self.pay(row)
             response=self.client.post(reverse("online_reservations:lookup"),{"reservation_code":row.code,"phone":row.phone})
         self.assertContains(response,self.dish.name)
-        self.assertContains(response,"Cọc đã nhận")
-        self.assertContains(response,"100.000")
+        self.assertContains(response,"Cọc tiền món đã nhận")
+        self.assertContains(response,"200.000")
         self.assertContains(response,reverse("online_reservations:detail",args=[row.access_token]))
         self.assertContains(response,"Món đã được ghi nhận, chờ khách đến.")
         self.assertEqual(response["Referrer-Policy"],"same-origin")
@@ -422,7 +425,7 @@ class ReservationTests(TestCase):
             line=row.items.get()
             self.assertContains(response,f'data-preorder-item="{line.pk}"')
             self.assertContains(response,"Chờ khách đến · chưa phát hành phiếu bếp")
-            self.assertContains(response,"100.000")
+            self.assertContains(response,"200.000")
             self.assertContains(response,self.table.code)
             self.assertNotContains(response,'name="target"')
             # Forging the form must not bypass the preparation policy.
@@ -472,7 +475,7 @@ class ReservationTests(TestCase):
             self.assertNotIn(self.ingredient.pk,services.held_quantities())
         row.refresh_from_db()
         self.assertEqual(row.status,"NO_SHOW")
-        self.assertEqual(row.balance,200000)
+        self.assertEqual(row.balance,400000)
 
     def test_confirmed_management_page_exposes_verified_amendment_form(self):
         with self.at(self.now):

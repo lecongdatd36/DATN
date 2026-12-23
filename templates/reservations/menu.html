@@ -1,7 +1,7 @@
 {% extends 'reservations/flow_base.html' %}{% load i18n customer_language %}{% load static menu_money l10n %}
 {% block title %}{% translate "Chọn món cho bàn · CƠM QUÊ" %}{% endblock %}
 {% block flow_content %}
-<header class="or-menu-heading"><div><p class="or-kicker">{% translate "BƯỚC 04 · THỰC ĐƠN CHO CUỘC HẸN" %}</p><h1>{% translate "Chọn vị ngon, hẹn bữa vui." %}</h1><p class="or-intro">{% if mode == 'READY' %}{% translate "Chọn món có thể chuẩn bị theo giờ. Nhà hàng sẽ gửi bạn bản chốt trước khi nhận cọc." %}{% else %}{% translate "Thêm món bạn thích vào giỏ. Nhà hàng sẽ chế biến khi bạn đến." %}{% endif %}</p></div><a class="or-cart-link" href="#reservation-cart">{% translate "Giỏ món" %} <span data-cart-count>0</span></a></header>
+<header class="or-menu-heading"><div><p class="or-kicker">{% translate "BƯỚC 04 · THỰC ĐƠN CHO CUỘC HẸN" %}</p><h1>{% translate "Chọn vị ngon, hẹn bữa vui." %}</h1><p class="or-intro">{% if mode == 'READY' %}{% translate "Chọn món có thể chuẩn bị trước. Bạn thanh toán toàn bộ tiền món sau khi nhà hàng chốt." %}{% else %}{% translate "Thêm món bạn thích vào giỏ. Bạn đặt cọc 50% tiền món; nhà hàng chế biến khi bạn đến." %}{% endif %}</p></div><a class="or-cart-link" href="#reservation-cart">{% translate "Giỏ món" %} <span data-cart-count>0</span></a></header>
 <form method="post" data-preorder-cart class="or-menu-form">
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="or-alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}
@@ -14,7 +14,7 @@
                 <article class="or-product" data-dish-id="{{ row.dish.pk }}" data-name="{{ row.dish|public_name }}" data-category="{{ row.dish.category_id }}" data-price="{{ row.dish.price|unlocalize }}">
                     <div class="or-product-photo-wrap">{% include 'customer/includes/dish_photo.html' with dish=row.dish photo_class='or-product-photo' %}<span class="or-dish-badge">{% if row.dish.status != 'AVAILABLE' %}{% translate "Tạm hết món" %}{% elif row.advance_allowed %}{% translate "Có thể chuẩn bị theo giờ" %}{% else %}{% translate "Đến mới chế biến" %}{% endif %}</span></div>
                     <div class="or-product-body"><small>{{ row.dish.category|public_name }}</small><h2>{{ row.dish|public_name }}</h2>{% if row.dish.description %}<p class="or-product-description">{{ row.dish|public_description|truncatechars:100 }}</p>{% endif %}<p class="or-product-price">{{ row.dish.price|dong }}{% translate "đ" %} <span>/ {{ row.dish.unit|public_name }}</span></p>
-                        <div class="or-product-controls"><label class="or-sr-only" for="{{ row.quantity.id_for_label }}">{% translate "Số lượng" %} {{ row.dish|public_name }}</label><div class="or-quantity"><button type="button" data-quantity-delta="-1" data-target="{{ row.dish.pk }}" aria-label="{% translate "Bớt" %} {{ row.dish|public_name }}">−</button>{{ row.quantity }}<button type="button" data-quantity-delta="1" data-target="{{ row.dish.pk }}" aria-label="{% translate "Thêm" %} {{ row.dish|public_name }}"{% if row.dish.status != 'AVAILABLE' or mode == 'READY' and not row.advance_allowed %} disabled{% endif %}>+</button></div><span>{% if row.dish.status != 'AVAILABLE' %}{% translate "Tạm hết" %}{% elif mode == 'READY' and not row.advance_allowed %}{% translate "Chỉ làm khi đến" %}{% else %}{% translate "Thêm vào giỏ" %}{% endif %}</span></div>
+                        <div class="or-product-controls"><label class="or-sr-only" for="{{ row.quantity.id_for_label }}">{% translate "Số lượng" %} {{ row.dish|public_name }}</label><div class="or-quantity"><button type="button" data-quantity-delta="-1" data-target="{{ row.dish.pk }}" aria-label="{% translate "Bớt" %} {{ row.dish|public_name }}">−</button>{{ row.quantity }}<button type="button" data-quantity-delta="1" data-target="{{ row.dish.pk }}" aria-label="{% translate "Thêm" %} {{ row.dish|public_name }}"{% if row.dish.status != 'AVAILABLE' %} disabled{% endif %}>+</button></div><span>{% if row.dish.status != 'AVAILABLE' %}{% translate "Tạm hết" %}{% elif mode == 'READY' and not row.advance_allowed %}{% translate "Chỉ làm khi đến" %}{% else %}{% translate "Thêm vào giỏ" %}{% endif %}</span></div>
                         {{ row.quantity.errors }}
                     </div>
                 </article>
@@ -31,15 +31,20 @@
                 {% for row in form.item_rows %}
                 <article class="or-cart-item" data-cart-item="{{ row.dish.pk }}" hidden>
                     <div class="or-cart-item-top"><strong>{{ row.dish|public_name }}</strong><button type="button" class="or-remove" data-remove="{{ row.dish.pk }}" aria-label="{% translate "Xóa" %} {{ row.dish|public_name }} {% translate "khỏi giỏ" %}">{% translate "Xóa" %}</button></div>
-                    <div class="or-cart-item-bottom"><div class="or-cart-quantity"><button type="button" data-quantity-delta="-1" data-target="{{ row.dish.pk }}" aria-label="{% translate "Bớt" %} {{ row.dish|public_name }}">−</button><span data-item-count>0</span><button type="button" data-quantity-delta="1" data-target="{{ row.dish.pk }}" aria-label="{% translate "Thêm" %} {{ row.dish|public_name }}"{% if row.dish.status != 'AVAILABLE' or mode == 'READY' and not row.advance_allowed %} disabled{% endif %}>+</button></div><strong data-line-total>{% translate "0đ" %}</strong></div>
+                    <div class="or-cart-item-bottom"><div class="or-cart-quantity"><button type="button" data-quantity-delta="-1" data-target="{{ row.dish.pk }}" aria-label="{% translate "Bớt" %} {{ row.dish|public_name }}">−</button><span data-item-count>0</span><button type="button" data-quantity-delta="1" data-target="{{ row.dish.pk }}" aria-label="{% translate "Thêm" %} {{ row.dish|public_name }}"{% if row.dish.status != 'AVAILABLE' %} disabled{% endif %}>+</button></div><strong data-line-total>{% translate "0đ" %}</strong></div>
                     <label class="or-sr-only" for="{{ row.note.id_for_label }}">{% translate "Ghi chú" %} {{ row.dish|public_name }}</label>{{ row.note }}{{ row.note.errors }}
                 </article>
                 {% endfor %}
             </div>
             <div class="or-cart-total" aria-live="polite" aria-atomic="true"><span>{% translate "Tạm tính tiền món" %}</span><strong data-cart-total>{% translate "0đ" %}</strong></div>
-            <p class="or-muted">{% if mode == 'READY' %}{% translate "Giá và tiền cọc sẽ được xác nhận trong bản chốt của nhà hàng." %}{% else %}{% translate "Tiền món chưa bao gồm tiền cọc giữ bàn. Giá được kiểm tra lại khi tiếp nhận." %}{% endif %}</p>
-            <button type="submit" name="action" value="review" class="customer-button or-cart-submit">{% translate "Kiểm tra & xác nhận →" %}</button>
-            <p class="or-muted">{% translate "Chọn ít nhất một món để tiếp tục đặt món trước." %}</p>
+            <p class="or-muted">{% if mode == 'READY' %}{% translate "Nhà hàng xác nhận món và giờ trước; bạn đồng ý bản chốt rồi mới thanh toán toàn bộ tiền món." %}{% else %}{% translate "Cọc bằng 50% tạm tính tiền món, thay cho cọc bàn; được trừ vào hóa đơn và phần còn lại trả tại nhà hàng." %}{% endif %}</p>
+            <p class="or-muted">{% if mode == 'READY' %}{% translate "Chọn món có thể chuẩn bị theo giờ hẹn, hoặc chuyển cả giỏ sang chế biến khi khách đến." %}{% else %}{% translate "Chọn ít nhất một món để tiếp tục đặt món trước." %}{% endif %}</p>
+            {% if mode == 'READY' %}
+                <button type="submit" name="action" value="arrival-deposit" formnovalidate class="customer-button or-cart-submit">{% translate "Chế biến khi khách đến & cọc 50% tiền món →" %}</button>
+                <button type="submit" name="action" value="review" class="customer-button or-secondary or-cart-submit">{% translate "Kiểm tra món có thể chuẩn bị trước →" %}</button>
+            {% else %}
+                <button type="submit" name="action" value="review" class="customer-button or-cart-submit">{% translate "Kiểm tra & xác nhận →" %}</button>
+            {% endif %}
             <button type="submit" name="action" value="back" formnovalidate class="or-text-button">{% translate "← Sửa thông tin đặt bàn" %}</button>
             <button type="submit" name="action" value="choice" data-back-choice formnovalidate class="or-text-button">{% translate "← Đổi lựa chọn đặt món trước" %}</button>
         </aside>

@@ -64,9 +64,9 @@ def money(value):
 
 def policy_snapshot():
     policy, policy_created = ReservationPolicy.objects.get_or_create(pk=1)
-    return {"deposit_policy_version": 2, **{key:getattr(policy,key) for key in (
+    return {"deposit_policy_version": 3, **{key:getattr(policy,key) for key in (
         "table_deposit", "deposit_min_guests", "require_group_deposit", "require_multiple_tables_deposit",
-        "require_private_room_deposit", "ready_percent", "hold_minutes", "offer_minutes", "minimum_lead_minutes", "free_cancel_hours")},
+        "require_private_room_deposit", "hold_minutes", "offer_minutes", "minimum_lead_minutes", "free_cancel_hours")},
         "allowed_dish_ids":list(policy.allowed_dishes.values_list("pk",flat=True))}
 
 
@@ -80,11 +80,13 @@ def validate_request(*, full_name, phone, starts_at, duration_minutes, party_siz
     return name, normalize_phone(phone)
 
 
-def capture_items(reservation, items):
+def capture_items(reservation, items, *, food_prepayment=False):
     from apps.menu.combos import expand_selections
     if reservation.mode == "READY" and not items:
         raise ValidationError(_("Chọn từ 1 đến 50 món để yêu cầu chuẩn bị sẵn."))
     expanded, snapshots = expand_selections(items)
+    if food_prepayment and not expanded:
+        raise ValidationError(_("Chọn ít nhất một món để thanh toán trước toàn bộ tiền món."))
     reservation.combo_snapshot = snapshots
     total = Decimal(0)
     for data in expanded:
@@ -97,7 +99,8 @@ def capture_items(reservation, items):
         total += line.total
     reservation.subtotal = total
     quote = deposit_quote(policy=reservation.policy_snapshot, party_size=reservation.party_size,
-        mode=reservation.mode, subtotal=total, seating_need=reservation.seating_need)
+        mode=reservation.mode, subtotal=total, seating_need=reservation.seating_need,
+        food_prepayment=food_prepayment and bool(expanded))
     reservation.deposit_rule = quote["rule"]
     reservation.deposit_required = Decimal(0) if reservation.deposit_waived_by_id else quote["amount"]
 
@@ -188,7 +191,8 @@ def expire_holds(*, now=None):
 
 
 @transaction.atomic
-def create_request(*, full_name, phone, starts_at, party_size, duration_minutes, mode, items, request_key, source_digest, area_id=None, note="", seating_need="STANDARD", preferred_table_id=None):
+def create_request(*, full_name, phone, starts_at, party_size, duration_minutes, mode, items, request_key, source_digest,
+                   area_id=None, note="", seating_need="STANDARD", preferred_table_id=None, food_prepayment=False):
     locks()
     expire_holds()
     existing = Reservation.objects.filter(request_key=request_key).first()
@@ -212,7 +216,7 @@ def create_request(*, full_name, phone, starts_at, party_size, duration_minutes,
             raise ValidationError(_("Bàn bạn chọn không còn trống hoặc không phù hợp. Vui lòng quay lại chọn bàn khác."))
     reservation = Reservation.objects.create(full_name=name,phone=phone,starts_at=starts_at,party_size=party_size,
         duration_minutes=duration_minutes,mode=mode,policy_snapshot=policy,request_key=request_key,source_digest=source_digest,area_id=area_id,note=note,seating_need=seating_need,preferred_table_id=preferred_table_id)
-    capture_items(reservation,items)
+    capture_items(reservation,items,food_prepayment=food_prepayment)
     reservation.requested_snapshot={"starts_at":starts_at.isoformat(),"items":items,"subtotal":str(reservation.subtotal),"preferred_table_id":preferred_table_id}
     reservation.save()
     if mode=="TABLE" and seating_need=="STANDARD":
@@ -232,6 +236,8 @@ def _mark_deposit_waived(row, actor, reason):
     reason = reason.strip() if isinstance(reason, str) else ""
     if not actor or not can_manage_accounts(actor):
         raise PermissionDenied(_("Chỉ quản lý được miễn cọc."))
+    if row.requires_full_food_payment:
+        raise ValidationError(_("Không thể miễn thanh toán trước toàn bộ tiền món đã được khách chọn."))
     if not 5 <= len(reason) <= 1000 or row.deposit_required <= 0:
         raise ValidationError(_("Nhập lý do miễn cọc từ 5 đến 1000 ký tự cho khoản cọc đang yêu cầu."))
     row.deposit_waived_amount = row.deposit_required
@@ -319,18 +325,20 @@ def review_request(*, actor, reservation_id, revision, action, note, starts_at=N
         row.starts_at=starts_at
         row.prep_starts_at=prep_starts_at if row.mode=="READY" else None
         row.ready_by=ready_by if row.mode=="READY" else None
-        capture_items(row,items or [])
+        capture_items(row,items or [],food_prepayment=row.deposit_rule=="FOOD_PREPAY")
         row.status="OFFER"
         cutoff = prep_starts_at if row.mode=="READY" else starts_at
         row.offer_expires_at=min(timezone.now()+timedelta(minutes=row.policy_snapshot["offer_minutes"]),cutoff-timedelta(minutes=row.policy_snapshot["hold_minutes"] if row.deposit_required else 0))
         if row.offer_expires_at <= timezone.now():
-            raise ValidationError(_("Không còn đủ thời gian để khách xác nhận và trả cọc; cần chốt lại giờ hẹn."))
+            payment_name=_("thanh toán trước") if row.requires_full_food_payment else _("trả cọc")
+            raise ValidationError(_("Không còn đủ thời gian để khách xác nhận và %(payment_name)s; cần chốt lại giờ hẹn.") % {"payment_name":payment_name})
     else:
         raise ValidationError(_("Thao tác không hợp lệ."))
     row.staff_note=note.strip()
     row.revision+=1
     row.save()
-    log(row,"Nhà hàng phản hồi",f"{row.get_status_display()}: {row.staff_note}; tiền món {row.subtotal}, cọc {row.deposit_required}.",actor)
+    payment_label="thanh toán trước" if row.requires_full_food_payment else "cọc"
+    log(row,"Nhà hàng phản hồi",f"{row.get_status_display()}: {row.staff_note}; tiền món {row.subtotal}, {payment_label} {row.deposit_required}.",actor)
     return row
 
 
@@ -344,7 +352,11 @@ def accept_offer(*, token, revision):
     hold_table(row)
     row.revision+=1
     row.save()
-    log(row,"Khách đồng ý bản chốt","Bắt đầu giữ chỗ chờ thanh toán cọc." if row.deposit_required else "Đã xác nhận giữ chỗ, không yêu cầu cọc.")
+    if row.deposit_required:
+        message="Bắt đầu giữ chỗ chờ thanh toán trước toàn bộ tiền món." if row.requires_full_food_payment else "Bắt đầu giữ chỗ chờ thanh toán cọc."
+    else:
+        message="Đã xác nhận giữ chỗ, không yêu cầu cọc."
+    log(row,"Khách đồng ý bản chốt",message)
     return row
 
 
@@ -372,7 +384,7 @@ def amend_confirmed(*, actor, reservation_id, revision, starts_at, prep_starts_a
     row.starts_at=starts_at
     row.prep_starts_at=prep_starts_at if row.mode=="READY" else None
     row.ready_by=ready_by if row.mode=="READY" else None
-    capture_items(row,items)
+    capture_items(row,items,food_prepayment=row.deposit_rule=="FOOD_PREPAY")
     if row.deposit_required>available_balance(row):
         raise ValidationError(_("Cọc hiện có chưa đủ bản điều chỉnh. Bản đầu chưa thu cọc bổ sung; hãy thống nhất phương án khác với khách. Lịch cũ được giữ nguyên."))
     hold_table(row,already_funded=True)
@@ -394,16 +406,16 @@ def checkout(*, token, revision, return_url, ip_address):
     expire_holds()
     row=Reservation.objects.select_for_update().get(access_token=token)
     if row.deposit_required <= 0:
-        raise ValidationError(_("Lịch này không yêu cầu thanh toán cọc."))
+        raise ValidationError(_("Lịch này không yêu cầu thanh toán trước.") if row.requires_full_food_payment else _("Lịch này không yêu cầu thanh toán cọc."))
     if row.status!="WAITING" or row.revision!=revision or row.hold_expires_at<=timezone.now():
-        raise ValidationError(_("Yêu cầu không còn trong thời gian thanh toán cọc."))
+        raise ValidationError(_("Yêu cầu không còn trong thời gian thanh toán.") if row.requires_full_food_payment else _("Yêu cầu không còn trong thời gian thanh toán cọc."))
     if row.deposits.filter(status="PENDING",zalopay_transaction__isnull=False).exists():
-        raise ValidationError(_("Cọc đang có giao dịch ZaloPay chờ kết quả. Hãy kiểm tra giao dịch đó trước."))
+        raise ValidationError(_("Đang có giao dịch ZaloPay chờ kết quả. Hãy kiểm tra giao dịch đó trước.") if row.requires_full_food_payment else _("Cọc đang có giao dịch ZaloPay chờ kết quả. Hãy kiểm tra giao dịch đó trước."))
     pending=row.deposits.filter(status="PENDING",revision=row.revision).first()
     payment=pending or DepositPayment.objects.create(reservation=row,txn_ref=f"DEP{row.pk}-{uuid4().hex[:16]}",amount=row.deposit_required,revision=row.revision)
     now=timezone.localtime()
     params={"vnp_Version":"2.1.0","vnp_Command":"pay","vnp_Amount":str(int(payment.amount*100)),"vnp_CurrCode":"VND",
-        "vnp_TxnRef":payment.txn_ref,"vnp_OrderInfo":f"Dat coc {row.code}","vnp_OrderType":"other","vnp_Locale":"vn",
+        "vnp_TxnRef":payment.txn_ref,"vnp_OrderInfo":f"Thanh toan mon {row.code}" if row.requires_full_food_payment else f"Dat coc {row.code}","vnp_OrderType":"other","vnp_Locale":"vn",
         "vnp_ReturnUrl":return_url,"vnp_IpAddr":ip_address or "127.0.0.1","vnp_CreateDate":now.strftime("%Y%m%d%H%M%S"),
         "vnp_ExpireDate":timezone.localtime(row.hold_expires_at).strftime("%Y%m%d%H%M%S")}
     return payment,payment_url(params)
@@ -452,10 +464,15 @@ def confirm_deposit_payment(payment, *, provider_reference):
         row.revision+=1
         row.save()
         Booking.objects.filter(pk=row.booking_id).update(status="CONFIRMED")
-        log(row,"Nhận cọc hợp lệ",f"Đã nhận {payment.amount} đồng; xác nhận giữ chỗ, chưa nhận khách.")
+        is_prepayment=row.requires_full_food_payment
+        log(row,"Nhận thanh toán hợp lệ" if is_prepayment else "Nhận cọc hợp lệ",
+            f"Đã nhận {payment.amount} đồng; xác nhận giữ chỗ, chưa nhận khách.")
     else:
-        log(row,"Cọc cần đối soát",f"Đã nhận {payment.amount} đồng sau khi lịch/bản chốt mất hiệu lực; không tự cấp lại bàn.")
-        DepositRefund.objects.create(reservation=row,amount=payment.amount,reason="Giao dịch cọc cần đối soát; hoàn về phương thức gốc nếu không có phương án khách đồng ý.")
+        is_prepayment=row.requires_full_food_payment
+        log(row,"Thanh toán cần đối soát" if is_prepayment else "Cọc cần đối soát",
+            f"Đã nhận {payment.amount} đồng sau khi lịch/bản chốt mất hiệu lực; không tự cấp lại bàn.")
+        reason="Thanh toán món cần đối soát; hoàn về phương thức gốc nếu không có phương án khách đồng ý." if is_prepayment else "Giao dịch cọc cần đối soát; hoàn về phương thức gốc nếu không có phương án khách đồng ý."
+        DepositRefund.objects.create(reservation=row,amount=payment.amount,reason=reason)
     return accepted
 
 

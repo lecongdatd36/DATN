@@ -8,7 +8,7 @@
     <p>{% translate "Bạn có thể chọn món ngay bây giờ, hoặc gọi món khi đến nhà hàng." %}</p>
     <form method="post" data-preorder-question>
         {% csrf_token %}{{ form.non_field_errors }}{{ form.decision.errors }}
-        <div class="or-booking-hint"><label for="{{ form.mode.id_for_label }}">{{ form.mode.label }}</label>{{ form.mode }}{{ form.mode.errors }}<p>{% translate "Đến mới chế biến: nhà hàng gửi bếp khi bạn đến. Chuẩn bị theo giờ: nhà hàng sẽ chốt món và giờ phục vụ với bạn trước khi nhận cọc." %}</p></div>
+        <div class="or-booking-hint"><label for="{{ form.mode.id_for_label }}">{{ form.mode.label }}</label>{{ form.mode }}{{ form.mode.errors }}<p>{% translate "Nếu đặt món trước, chọn chế biến khi khách đến thì cọc 50% tiền món, trừ vào hóa đơn; chỉ đặt bàn vẫn theo chính sách cọc bàn. Nếu chuẩn bị trước, nhà hàng chốt món và giờ, bạn thanh toán 100% tiền món sau khi đồng ý." %}</p></div>
         <div class="or-actions"><button class="customer-button" type="submit" name="decision" value="yes">{% translate "Có, chọn món trước →" %}</button><button class="customer-button or-secondary" type="submit" name="decision" value="no" formnovalidate>{% translate "Không, chỉ đặt bàn →" %}</button></div>
     </form>
     <p class="or-muted">{% translate "Thông tin đang được lưu nháp. Chưa gửi yêu cầu đặt bàn hoặc thu cọc." %}</p>

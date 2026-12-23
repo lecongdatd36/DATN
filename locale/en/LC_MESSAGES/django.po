@@ -536,6 +536,15 @@ msgstr "The deposit or refund request needs reconciliation. Review the online re
 msgid "Cọc sau khi chốt món"
 msgstr "Deposit after the menu is agreed"
 
+msgid "Cọc 50% tiền món chế biến khi khách đến"
+msgstr "50% deposit on food prepared on arrival"
+
+msgid "Thanh toán toàn bộ tiền món chuẩn bị trước"
+msgstr "Pay the full amount for food prepared ahead"
+
+msgid "Nếu đặt món trước, chọn chế biến khi khách đến thì cọc 50% tiền món, trừ vào hóa đơn; chỉ đặt bàn vẫn theo chính sách cọc bàn. Nếu chuẩn bị trước, nhà hàng chốt món và giờ, bạn thanh toán 100% tiền món sau khi đồng ý."
+msgstr "If you preorder, choosing preparation on arrival requires a 50% food deposit credited to your bill; a table-only booking follows the table deposit policy. For food prepared ahead, the restaurant confirms the menu and timing, then you pay 100% after accepting."
+
 msgid "Cọc yêu cầu"
 msgstr "Required deposit"
 
@@ -637,6 +646,156 @@ msgstr "Opening time"
 
 msgid "Giờ phục vụ: %(opening)s–%(closing)s. Nhận khách đặt bàn đến %(last)s. Thời gian dùng bàn phải kết thúc chậm nhất vào giờ đóng cửa."
 msgstr "Opening hours: %(opening)s–%(closing)s. Last reservation arrival: %(last)s. Your visit must finish by closing time."
+
+msgid "Thanh toán trước toàn bộ tiền món"
+msgstr "Pay the full food amount in advance"
+
+msgid "Thanh toán trước toàn bộ tiền món chỉ áp dụng cho đơn chế biến khi khách đến có món đã chọn."
+msgstr "Full food prepayment is only available for arrival-time preparation orders with selected items."
+
+msgid "Chọn ít nhất một món để thanh toán trước toàn bộ tiền món."
+msgstr "Select at least one item to prepay the full food amount."
+
+msgid "Không thể miễn thanh toán trước toàn bộ tiền món đã được khách chọn."
+msgstr "The customer's selected full food prepayment cannot be waived."
+
+msgid "Không còn đủ thời gian để khách xác nhận và %(payment_name)s; cần chốt lại giờ hẹn."
+msgstr "There is not enough time for the customer to confirm and %(payment_name)s; agree on a new reservation time."
+
+msgid "Lịch này không yêu cầu thanh toán trước."
+msgstr "This reservation does not require advance payment."
+
+msgid "Yêu cầu không còn trong thời gian thanh toán."
+msgstr "The payment period for this request has ended."
+
+msgid "Đang có giao dịch ZaloPay chờ kết quả. Hãy kiểm tra giao dịch đó trước."
+msgstr "A ZaloPay transaction is still pending. Check its result before proceeding."
+
+msgid "Cả giỏ sẽ được chế biến khi khách đến. Thanh toán toàn bộ tiền món online sẽ thay cho tiền cọc."
+msgstr "The entire order will be prepared when you arrive. Paying the full food amount online replaces the table deposit."
+
+msgid "Tôi đồng ý thanh toán toàn bộ tiền món online; khoản này thay cho tiền cọc và được trừ vào hóa đơn khi đến."
+msgstr "I agree to pay the full food amount online. This replaces the table deposit and will be credited to my bill."
+
+msgid "Đã gửi yêu cầu. Nhà hàng cần xác minh trước khi thay đổi lịch hoặc khoản thanh toán."
+msgstr "Your request has been sent. The restaurant must verify it before changing the reservation or payment."
+
+msgid "Toàn bộ tiền món được thanh toán online để xác nhận lịch; khoản này thay cho cọc giữ bàn và được trừ vào hóa đơn khi đến."
+msgstr "The full food amount is paid online to confirm the reservation. It replaces the table deposit and will be credited to your bill."
+
+msgid "Chọn món có thể chuẩn bị theo giờ hẹn, hoặc chuyển cả giỏ sang chế biến khi khách đến."
+msgstr "Choose dishes that can be prepared for your reservation time, or switch the entire order to preparation on arrival."
+
+msgid "Chế biến khi khách đến & thanh toán toàn bộ tiền món →"
+msgstr "Prepare on arrival and pay the full food amount →"
+
+msgid "Chế biến khi khách đến & cọc 50% tiền món →"
+msgstr "Prepare on arrival and pay a 50% food deposit →"
+
+msgid "Chọn món có thể chuẩn bị trước. Bạn thanh toán toàn bộ tiền món sau khi nhà hàng chốt."
+msgstr "Choose dishes that can be prepared ahead. Pay the full food amount after the restaurant confirms the order."
+
+msgid "Thêm món bạn thích vào giỏ. Bạn đặt cọc 50% tiền món; nhà hàng chế biến khi bạn đến."
+msgstr "Add dishes to your basket. Pay a 50% food deposit; the restaurant will prepare them when you arrive."
+
+msgid "Nhà hàng xác nhận món và giờ trước; bạn đồng ý bản chốt rồi mới thanh toán toàn bộ tiền món."
+msgstr "The restaurant confirms the dishes and timing first; pay the full food amount only after you accept the offer."
+
+msgid "Cọc bằng 50% tạm tính tiền món, thay cho cọc bàn; được trừ vào hóa đơn và phần còn lại trả tại nhà hàng."
+msgstr "The 50% food deposit replaces the table deposit and is credited to your bill; pay the rest at the restaurant."
+
+msgid "Nhà hàng sẽ chốt món và giờ phục vụ. Bạn đồng ý bản chốt rồi mới thanh toán toàn bộ tiền món; khoản này thay cho cọc bàn và được trừ vào hóa đơn. Chỉ được hủy miễn phí trước mốc bếp đã chốt và khi chưa bắt đầu chế biến."
+msgstr "The restaurant confirms the dishes and serving time. After accepting the offer, pay the full food amount instead of a table deposit; it will be credited to your bill. Free cancellation is available only before the agreed preparation time and before cooking starts."
+
+msgid "Cọc bằng 50% tiền món, thay cho cọc bàn; khoản này được trừ vào hóa đơn và phần còn lại thanh toán tại nhà hàng. Nhà hàng chỉ chế biến khi bạn đến."
+msgstr "The 50% food deposit replaces the table deposit and is credited to your bill; pay the remainder at the restaurant. Food is prepared when you arrive."
+
+msgid "Nhà hàng cần xác nhận khả năng bố trí trước khi giữ chỗ. Chưa thu tiền ở bước gửi yêu cầu; sau khi đồng ý bản chốt, bạn thanh toán khoản đã thống nhất."
+msgstr "The restaurant must confirm the seating before holding a table. No payment is collected with the request; after accepting the offer, pay the agreed amount."
+
+msgid "Sau khi gửi, bạn sẽ nhận liên kết riêng để theo dõi và trả khoản cọc."
+msgstr "After submitting, you will receive a private link to track the request and pay the deposit."
+
+msgid ". Đồng ý để kiểm tra lại và giữ chỗ chờ thanh toán toàn bộ tiền món."
+msgstr ". Accept to recheck availability and hold your table while awaiting full food payment."
+
+msgid "Tôi đồng ý món, giá, giờ, cọc 50% tiền món và điều kiện đổi/hủy ở trên."
+msgstr "I agree to the dishes, prices, time, 50% food deposit, and the change/cancellation terms above."
+
+msgid "Đồng ý để kiểm tra lại và giữ chỗ chờ cọc."
+msgstr "Accept to recheck availability and hold your table while awaiting the deposit."
+
+msgid "Tôi đồng ý thanh toán toàn bộ tiền món sau khi nhà hàng chốt món và giữ chỗ."
+msgstr "I agree to pay the full food amount after the restaurant confirms the menu and holds the table."
+
+msgid "Tôi đồng ý cọc 50% tiền món thay cho cọc bàn; khoản cọc được trừ vào hóa đơn khi đến."
+msgstr "I agree to pay a 50% food deposit instead of a table deposit; it will be credited to my bill."
+
+msgid "Cả giỏ sẽ được chế biến khi khách đến. Cọc 50% tiền món thay cho cọc bàn; phần còn lại thanh toán tại nhà hàng."
+msgstr "The whole order will be prepared when you arrive. A 50% food deposit replaces the table deposit; pay the rest at the restaurant."
+
+msgid "Kiểm tra món có thể chuẩn bị trước →"
+msgstr "Review dishes that can be prepared ahead →"
+
+msgid "Thanh toán toàn bộ tiền món qua ZaloPay"
+msgstr "Pay the full food amount with ZaloPay"
+
+msgid "Thời hạn thanh toán trước:"
+msgstr "Payment deadline:"
+
+msgid "Chưa thu tiền ở bước gửi yêu cầu."
+msgstr "No payment is collected when you submit the request."
+
+msgid "Toàn bộ tiền món thanh toán trước thay cho cọc giữ bàn và sẽ được trừ vào hóa đơn khi đến. Nhà hàng chỉ chế biến khi bạn đến."
+msgstr "Paying the full food amount in advance replaces the table deposit and will be credited to your bill. The restaurant will prepare the food when you arrive."
+
+msgid "Sau khi gửi, bạn nhận liên kết riêng để xác nhận và thanh toán toàn bộ tiền món."
+msgstr "After submitting, you will receive a private link to confirm and pay the full food amount."
+
+msgid "Chờ thanh toán tiền món"
+msgstr "Awaiting food payment"
+
+msgid "Tiền món cần thanh toán trước"
+msgstr "Food amount due in advance"
+
+msgid "Cọc 50% tiền món"
+msgstr "50% food deposit"
+
+msgid "Cọc tiền món đã nhận"
+msgstr "Food deposit received"
+
+msgid "Số dư cọc tiền món"
+msgstr "Remaining food deposit balance"
+
+msgid "Tiền món đã thanh toán"
+msgstr "Food amount paid"
+
+msgid "Số dư tiền món đã thanh toán"
+msgstr "Remaining prepaid food balance"
+
+msgid "Đã thanh toán trước toàn bộ tiền món."
+msgstr "The full food amount has been paid in advance."
+
+msgid "Nhà hàng đang thiết lập thanh toán online. Vui lòng liên hệ nhà hàng trước khi thanh toán."
+msgstr "The restaurant is setting up online payments. Please contact them before paying."
+
+msgid "Chưa thu tiền, chưa bảo đảm giữ chỗ."
+msgstr "No payment has been collected and the reservation is not yet guaranteed."
+
+msgid "Chưa thu tiền, chưa bảo đảm giữ bàn."
+msgstr "No payment has been collected and the table is not yet guaranteed."
+
+msgid ". Đồng ý để kiểm tra lại và giữ chỗ chờ thanh toán tiền món."
+msgstr ". Accept to recheck availability and hold your table while awaiting food payment."
+
+msgid "Giữ chỗ chờ thanh toán tiền món tới"
+msgstr "Your table is held while awaiting food payment until"
+
+msgid "Tôi đồng ý món, giá, giờ, thanh toán trước toàn bộ tiền món và điều kiện đổi/hủy ở trên."
+msgstr "I agree to the dishes, prices, time, full advance food payment, and the change/cancellation terms above."
+
+msgid "Đã nhận thanh toán toàn bộ tiền món và xác nhận giữ chỗ. Tiền này sẽ được trừ vào hóa đơn; bàn chưa mở phục vụ cho đến khi bạn đến và nhân viên nhận khách."
+msgstr "The full food payment has been received and your reservation is confirmed. It will be credited to your bill; service starts when you arrive and staff check you in."
 
 msgid "Nhu cầu bố trí bàn"
 msgstr "Seating requirements"
@@ -1006,6 +1165,18 @@ msgstr "Good food for a lovely meal"
 
 msgid "Món này chỉ chế biến khi khách đến. Vui lòng bỏ khỏi giỏ hoặc đổi cách chuẩn bị."
 msgstr "This dish is prepared only on arrival. Remove it or change your preparation preference."
+
+msgid "Món này chỉ chế biến khi khách đến. Để giữ món trong giỏ, hãy chọn chế biến khi khách đến và thanh toán toàn bộ tiền món bên dưới."
+msgstr "This dish is prepared only when you arrive. To keep it in your cart, select preparation on arrival and full food prepayment below."
+
+msgid "Món này chỉ chế biến khi khách đến. Để giữ món trong giỏ, hãy chuyển sang chế biến khi khách đến và đặt cọc 50% tiền món bên dưới."
+msgstr "This dish is prepared only when you arrive. To keep it in your basket, switch to preparation on arrival and pay the 50% food deposit below."
+
+msgid "Combo có món chỉ chế biến khi khách đến. Hãy chọn chế biến khi khách đến và thanh toán toàn bộ tiền món bên dưới."
+msgstr "This combo contains a dish prepared only when you arrive. Select preparation on arrival and full food prepayment below."
+
+msgid "Combo có món chỉ chế biến khi khách đến. Hãy chuyển sang chế biến khi khách đến và đặt cọc 50% tiền món bên dưới."
+msgstr "This combo contains a dish prepared only when you arrive. Switch to preparation on arrival and pay the 50% food deposit below."
 
 msgid "Món rau"
 msgstr "Vegetables"

@@ -670,6 +670,59 @@ class ZaloPayDepositTests(FakeGatewayMixin, TestCase):
             return zalopay_services.create_deposit_payment(token=self.reservation.access_token,
                 revision=self.reservation.revision, base_url="https://merchant.example")
 
+    def test_food_prepayment_sends_the_full_food_total_to_zalopay(self):
+        from uuid import uuid4
+        from apps.reservations import services as reservations
+        with self.at(self.now):
+            reservation = reservations.create_request(
+                full_name="Khách thanh toán trước", phone="0912345688", starts_at=self.arrival,
+                party_size=4, duration_minutes=120, mode="TABLE",
+                items=[{"dish_id": self.dish.pk, "quantity": 2}], request_key=uuid4(),
+                source_digest=uuid4().hex*2, food_prepayment=True)
+            transaction = zalopay_services.create_deposit_payment(
+                token=reservation.access_token, revision=reservation.revision,
+                base_url="https://merchant.example")
+        self.assertEqual(reservation.deposit_required, reservation.subtotal)
+        self.assertEqual(transaction.amount, reservation.subtotal)
+        self.assertEqual(transaction.request_data["amount"], reservation.subtotal)
+
+    def test_arrival_preorder_sends_half_food_total_to_zalopay(self):
+        from uuid import uuid4
+        from apps.reservations import services as reservations
+        with self.at(self.now):
+            reservation = reservations.create_request(
+                full_name="Khách cọc món", phone="0912345688", starts_at=self.arrival,
+                party_size=4, duration_minutes=120, mode="TABLE",
+                items=[{"dish_id": self.dish.pk, "quantity": 2}], request_key=uuid4(),
+                source_digest=uuid4().hex*2)
+            transaction = zalopay_services.create_deposit_payment(
+                token=reservation.access_token, revision=reservation.revision,
+                base_url="https://merchant.example")
+        self.assertEqual(reservation.deposit_rule, "FOOD_HALF")
+        self.assertEqual(reservation.deposit_required, reservation.subtotal // 2)
+        self.assertEqual(transaction.amount, reservation.subtotal // 2)
+        self.assertEqual(transaction.request_data["amount"], reservation.subtotal // 2)
+
+    def test_ready_offer_sends_full_food_total_to_zalopay(self):
+        from datetime import timedelta
+        from apps.reservations import services as reservations
+        with self.at(self.now):
+            reservation = self.create_row("READY")
+            reservations.review_request(actor=self.manager, reservation_id=reservation.pk,
+                revision=reservation.revision, action="offer", note="Món và giờ đã xác nhận",
+                starts_at=self.arrival, prep_starts_at=self.arrival-timedelta(minutes=30),
+                ready_by=self.arrival, items=[{"dish_id": self.dish.pk, "quantity": 2}])
+            reservation.refresh_from_db()
+            reservations.accept_offer(token=reservation.access_token, revision=reservation.revision)
+            reservation.refresh_from_db()
+            transaction = zalopay_services.create_deposit_payment(
+                token=reservation.access_token, revision=reservation.revision,
+                base_url="https://merchant.example")
+        self.assertEqual(reservation.deposit_rule, "READY_FULL")
+        self.assertEqual(reservation.deposit_required, reservation.subtotal)
+        self.assertEqual(transaction.amount, reservation.subtotal)
+        self.assertEqual(transaction.request_data["amount"], reservation.subtotal)
+
     def test_deposit_callback_is_idempotent_and_never_opens_order(self):
         with self.at(self.now):
             row = self.create()
@@ -677,7 +730,7 @@ class ZaloPayDepositTests(FakeGatewayMixin, TestCase):
                 self.assertEqual(zalopay_services.process_callback(receipt(row))["return_code"], 1)
         self.reservation.refresh_from_db()
         self.assertEqual(self.reservation.status, "CONFIRMED")
-        self.assertEqual(self.reservation.received, 100000)
+        self.assertEqual(self.reservation.received, 200000)
         self.assertEqual(DepositPayment.objects.count(), 1)
         self.assertFalse(Order.objects.exists())
 
@@ -776,12 +829,12 @@ class ZaloPayDepositTests(FakeGatewayMixin, TestCase):
             order.items.update(status="SERVED")
             services.prepare_quick_payment(actor=self.manager, order_id=order.pk)
             payment = zalopay_services.create_order_payment(actor=self.manager, order_id=order.pk, base_url="https://merchant.example")
-            self.assertEqual(payment.amount, 300000)
+            self.assertEqual(payment.amount, 200000)
             self.assertEqual(zalopay_services.process_callback(receipt(payment))["return_code"], 1)
         invoice = Invoice.objects.get(order=order)
         self.assertEqual(invoice.total, 400000)
-        self.assertEqual(invoice.payments.get(method="DEPOSIT").amount, 100000)
-        self.assertEqual(invoice.payments.get(method="ZALOPAY").amount, 300000)
+        self.assertEqual(invoice.payments.get(method="DEPOSIT").amount, 200000)
+        self.assertEqual(invoice.payments.get(method="ZALOPAY").amount, 200000)
 
 
 @override_settings(**SANDBOX)
