@@ -273,6 +273,7 @@ class QRRequestActionView(SalesAccessMixin, View):
             if action == "confirm":
                 qr_request = services.confirm_qr_order_request(actor=request.user, request_id=request_id)
                 messages.success(request, f"Đã xác nhận {qr_request}.")
+                return redirect(f'{reverse("sales:workspace")}?order={qr_request.order_id}#sales-order')
             elif action == "reject":
                 qr_request = services.reject_qr_order_request(
                     actor=request.user, request_id=request_id, reason=request.POST.get("reason", "")

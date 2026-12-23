@@ -95,6 +95,19 @@ class QRStaffActionTests(TestCase):
         qr_request.refresh_from_db()
         self.assertEqual(qr_request.status, QROrderRequest.Status.WAITING_CONFIRMATION)
 
+    def test_confirm_redirects_to_the_related_order(self):
+        qr_request = self.request()
+        self.client.force_login(self.manager)
+
+        response = self.client.post(reverse("sales:qr_request_action", args=[qr_request.pk, "confirm"]))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response["Location"],
+            f'{reverse("sales:workspace")}?order={self.order.pk}#sales-order',
+        )
+        self.assertEqual(OrderItem.objects.filter(order=self.order).count(), 1)
+
     def test_kitchen_failure_rolls_back_order_item_and_request(self):
         qr_request = self.request()
         with patch("apps.orders.services._send_items_to_kitchen", side_effect=ValidationError("Không đủ tồn kho.")):
