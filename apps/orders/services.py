@@ -71,6 +71,12 @@ def _invoice_code_for(order):
 
 
 def _check_pending_zalopay(order):
+    from .bank_transfer_services import expire_pending
+    expire_pending(order)
+    if order.online_payments.filter(bank_transfer__status='REVIEW').exists():
+        raise ValidationError('Chuyển khoản đã có giao dịch cần đối soát. Chưa thu thêm tiền cho đơn này.')
+    if order.online_payments.filter(status='PENDING', bank_transfer__status__in=('PENDING', 'EXPIRED')).exists():
+        raise ValidationError('Đang chờ ngân hàng xác nhận QR chuyển khoản. Không được xác nhận thu tiền thủ công.')
     if order.online_payments.filter(zalopay_transaction__status='REVIEW', zalopay_transaction__reconciliation__isnull=True).exists():
         raise ValidationError('ZaloPay đã nhận tiền cần đối soát. Kiểm tra khoản nhận trước khi thu thêm.')
     if order.online_payments.filter(status=OnlinePayment.Status.PENDING, zalopay_transaction__isnull=False).exists():

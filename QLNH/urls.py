@@ -14,6 +14,7 @@ urlpatterns = [
     path("i18n/", include("django.conf.urls.i18n")),
     path("jsi18n/", never_cache(JavaScriptCatalog.as_view()), name="javascript-catalog"),
     path("payments/zalopay/", include("apps.orders.zalopay_urls")),
+    path('payments/bank-transfer/', include('apps.orders.bank_transfer_urls')),
     path("notifications/state/", notification_state, name="notification_state"),
     path("", CustomerHomeView.as_view(), name="home"),
     path("menu/", include("apps.customer_portal.urls")),

@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% load static menu_money %}
+{% block title %}Chuyển khoản ngân hàng · CƠM QUÊ{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/payment-result.css' %}"><style>.bank-qr{display:block;width:min(100%,300px);height:auto;margin:12px auto}.bank-reference{overflow-wrap:anywhere}.bank-transfer-card{max-width:680px;margin:auto}.bank-transfer-card dl dd{overflow-wrap:anywhere}.bank-transfer-card [hidden]{display:none!important}</style>{% endblock %}
+{% block content %}
+<section class="zp-result" data-bank-result data-state-url="{% url 'bank_transfer:state' payment.token %}" data-status="{{ payment.status }}">
+  <p class="zp-eyebrow">CHUYỂN KHOẢN NGÂN HÀNG</p><h1>Quét QR để thanh toán</h1>
+  <p class="zp-intro">Mở ứng dụng ngân hàng, quét mã và kiểm tra người nhận trước khi chuyển.</p>
+  <div class="zp-card bank-transfer-card">
+    <div class="zp-amount"><span>Số tiền cần chuyển</span><strong>{{ payment.amount|dong }}đ</strong></div>
+    <div data-bank-qr{% if not bank_qr %} hidden{% endif %}>{% if bank_qr %}<img class="bank-qr" src="{{ bank_qr }}" alt="QR chuyển khoản vào {{ payment.bank_name }} cho {{ payment.account_name }}">{% endif %}</div>
+    <dl><div><dt>Ngân hàng nhận</dt><dd>{{ payment.bank_name }}</dd></div><div><dt>Chủ tài khoản</dt><dd>{{ payment.account_name }}</dd></div><div><dt>Tài khoản nhận tiền</dt><dd>{{ payment.sub_account|default:payment.account_number }}</dd></div><div><dt>Nội dung chuyển khoản</dt><dd class="bank-reference">{{ payment.reference }}</dd></div><div><dt>Hạn thanh toán</dt><dd>{{ payment.expires_at|date:'H:i, d/m/Y' }}</dd></div><div><dt>Trạng thái</dt><dd data-bank-status>{{ payment_state.status_label }}</dd></div></dl>
+    <p class="zp-notice{% if payment_state.paid %} or-ok{% endif %}" data-bank-message role="status" aria-live="polite">{{ payment_state.message }}</p>
+    <p class="zp-help">Chuyển đúng số tiền và giữ nguyên nội dung. Chỉ chuyển một lần. Trang này tự cập nhật khi ngân hàng xác nhận.</p>
+    <a class="zp-button" data-bank-return href="{{ payment_state.return_url }}"{% if not payment_state.return_url %} hidden{% endif %}>Về hóa đơn đã thanh toán</a>
+    <p class="zp-help" data-bank-network hidden>Kết nối đang gián đoạn. Giữ mã giao dịch nếu đã chuyển tiền; không chuyển lần nữa.</p>
+  </div>
+</section>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/bank-transfer-status.js' %}" defer></script>{% endblock %}

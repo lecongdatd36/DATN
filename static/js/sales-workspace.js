@@ -587,6 +587,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const method = form.querySelector("input[name='payment_method']:checked")?.value;
       const needsReference = method === "BANK_TRANSFER";
       if (transactionField) transactionField.hidden = !needsReference;
+      form.querySelectorAll('.checkout-actions button[type="submit"]').forEach(button => {
+        if (!button.dataset.originalLabel) button.dataset.originalLabel = button.textContent;
+        button.textContent = method === 'BANK_QR' ? 'Tạo QR chuyển khoản' : button.dataset.originalLabel;
+      });
       if (needsReference && options) options.open = true;
     };
     form.querySelectorAll("input[name='payment_method']").forEach((input) => input.addEventListener("change", syncPaymentFields));

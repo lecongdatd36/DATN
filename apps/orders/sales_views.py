@@ -472,6 +472,10 @@ class PaymentActionView(SalesAccessMixin, View):
         promotion_code = request.POST.get("promotion_code")
         promotion_code = promotion_code.strip() if promotion_code and promotion_code.strip() else None
         try:
+            if request.POST.get('payment_method') == 'BANK_QR':
+                from .bank_transfer_services import create_checkout
+                transfer = create_checkout(actor=request.user, order_id=int(order_id), promotion_code=promotion_code)
+                return redirect('bank_transfer:result', token=transfer.token)
             if request.POST.get("payment_method") == "ZALOPAY":
                 from .zalopay_services import create_order_payment
                 from .zalopay_views import base_url, callback_url

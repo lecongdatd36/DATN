@@ -291,3 +291,12 @@ ZALOPAY_ENDPOINT = os.environ.get("ZALOPAY_ENDPOINT", "https://sb-openapi.zalopa
 ZALOPAY_CALLBACK_URL = os.environ.get("ZALOPAY_CALLBACK_URL", "").strip()
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Direct bank transfers: enable only after the recipient's bank connection is live.
+BANK_TRANSFER_ENABLED = os.environ.get('BANK_TRANSFER_ENABLED', '0') == '1'
+BANK_TRANSFER_BANK_BIN = os.environ.get('BANK_TRANSFER_BANK_BIN', '').strip()
+BANK_TRANSFER_BANK_NAME = os.environ.get('BANK_TRANSFER_BANK_NAME', '').strip()
+BANK_TRANSFER_ACCOUNT_NUMBER = os.environ.get('BANK_TRANSFER_ACCOUNT_NUMBER', '').strip()
+BANK_TRANSFER_ACCOUNT_NAME = os.environ.get('BANK_TRANSFER_ACCOUNT_NAME', '').strip()
+BANK_TRANSFER_SUB_ACCOUNT = os.environ.get('BANK_TRANSFER_SUB_ACCOUNT', '').strip()
+SEPAY_WEBHOOK_SECRET = os.environ.get('SEPAY_WEBHOOK_SECRET', '').strip()

@@ -566,3 +566,4 @@ class QROrderRequestItem(models.Model):
 
 
 from .finance_models import CashShift, InvoiceRefund, PaymentReconciliation, FinanceLog  # noqa: E402,F401
+from .bank_transfer_models import BankTransferTransaction, BankTransferReceipt  # noqa: E402,F401

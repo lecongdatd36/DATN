@@ -1,8 +1,11 @@
-{% load menu_money l10n %}{% include 'staff/mobile/header.html' with heading='Thanh toán' %}
+{% load menu_money l10n bank_payments %}{% include 'staff/mobile/header.html' with heading='Thanh toán' %}
 <section class="m-content">{% include 'staff/mobile/customer.html' %}
+{% pending_bank_transfer selected_order as bank_pending %}{% if bank_pending %}<div class="m-card"><p>Chuyển khoản đang chờ ngân hàng xác nhận hoặc đối soát.</p><a class="m-button full" href="{% url 'bank_transfer:result' bank_pending.token %}" data-native-payment-link>Xem QR và trạng thái chuyển khoản</a></div>{% endif %}
 {% if not mobile_can_pay %}<div class="m-error">{% if mobile_payment_pending %}Hóa đơn đang có giao dịch chờ xác nhận. Không thu thêm tiền cho đến khi có kết quả.{% else %}Còn món chưa phục vụ xong. Kiểm tra order trước khi thu tiền.{% endif %}</div><a class="m-button" href="{% url 'sales:mobile' %}?page=order&amp;order={{ selected_order.pk }}" data-mobile-link>Xem order</a>
 {% if zalopay_pending %}{% include 'staff/sales/_pending_zalopay.html' with mobile=True %}{% endif %}
 {% else %}
+  {% bank_transfer_ready as bank_ready %}
+  <form class="m-card" method="post" action="{% url 'bank_transfer:create' selected_order.pk %}" data-native-payment>{% csrf_token %}<input type="hidden" name="promotion_code" value="{{ mobile_quote.promotion_code }}"><button class="m-button full" type="submit"{% if not bank_ready %} disabled{% endif %}>Tạo QR ngân hàng · tự xác nhận</button><p class="m-help">Tiền vào tài khoản thì hệ thống tự cập nhật hóa đơn.{% if not bank_ready %} Chưa hoàn tất kết nối ngân hàng.{% endif %}</p></form>
   <details class="m-options"><summary>Kiểm tra món và số lượng</summary>{% for item in selected_order.items.all %}{% if item.status != 'CANCELLED' %}<div class="m-receipt-row"><span>{{ item.quantity }} × {{ item.dish_name }}</span><strong>{{ item.subtotal|dong }}đ</strong></div>{% endif %}{% endfor %}</details>
   {% include 'staff/mobile/bill.html' %}
   <form class="m-form" method="post" action="{% url 'sales:mobile_action' 'pay' %}" data-payment-form data-due="{{ mobile_quote.due|unlocalize }}" data-confirm="Xác nhận đã nhận đủ tiền cho hóa đơn này?">{% include 'staff/mobile/order_fields.html' %}<input type="hidden" name="reviewed_total" value="{{ mobile_quote.due|unlocalize }}">

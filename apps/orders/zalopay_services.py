@@ -65,6 +65,8 @@ def create_order_payment(*, actor, order_id, base_url, callback_url=None, promot
         if quick_payment:
             services.prepare_quick_payment(actor=actor, order_id=order_id)
         order = Order.objects.select_for_update().get(pk=order_id)
+        if order.online_payments.filter(bank_transfer__status='REVIEW').exists():
+            raise ValidationError('Chuyển khoản đã có giao dịch cần đối soát. Chưa thu thêm tiền.')
         if order.online_payments.filter(zalopay_transaction__status='REVIEW').exists():
             raise ValidationError('ZaloPay đã nhận tiền cần đối soát. Kiểm tra khoản nhận trước khi thu thêm.')
         if order.status != Order.Status.PAYMENT_REQUESTED:
