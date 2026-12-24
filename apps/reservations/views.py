@@ -180,7 +180,9 @@ def save_reservation(request,form,*,food_prepayment=False):
                 preferred_table_id=data["preferred_table"].pk if data.get("preferred_table") else None,
                 food_prepayment=food_prepayment)
         except ValidationError as error:
-            form.add_error(None,error)
+            # Services may report fields not exposed by the public form
+            # (duration_minutes, ends_at). Keep their messages as form errors.
+            form.add_error(None,error.messages)
         else:
             request.session.pop("reservation_draft",None)
             remember_private_reservation(request,row)

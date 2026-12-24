@@ -1,5 +1,7 @@
 from uuid import uuid4
+from unittest.mock import patch
 
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -29,6 +31,42 @@ class GuestReservationFlowTests(TestCase):
                 "decision": "no" if flow == "table" else "yes", "mode": mode,
             })
         return response
+
+    def test_late_table_and_preorder_submit_the_same_closing_capped_slot(self):
+        original_arrival = self.arrival
+        try:
+            self.arrival = self.arrival.replace(hour=21, minute=0)
+            for preorder in (False, True):
+                with self.subTest(preorder=preorder):
+                    self.details(next_step="menu" if preorder else "review")
+                    if preorder:
+                        self.client.post(reverse("online_reservations:menu"), {
+                            f"qty_{self.dish.pk}": "1", "action": "review",
+                        })
+                    page = self.client.get(reverse("online_reservations:review"))
+                    self.assertEqual(page.status_code, 200)
+                    self.assertEqual(page.context["details"]["duration_minutes"], 60)
+                    response = self.client.post(reverse("online_reservations:review"), {"agree": "on"})
+                    row = Reservation.objects.order_by("-pk").first()
+                    self.assertRedirects(response, reverse("online_reservations:detail", args=[row.access_token]))
+                    self.assertEqual(row.duration_minutes, 60)
+                    self.assertEqual(row.booking.duration_minutes, 60)
+                    self.assertEqual(timezone.localtime(row.booking.ends_at).hour, 22)
+                    # Cancel the test booking before exercising the other branch.
+                    row.booking.status = "CANCELLED"
+                    row.booking.save(update_fields=("status",))
+                    row.status = "CANCELLED"
+                    row.save(update_fields=("status",))
+        finally:
+            self.arrival = original_arrival
+
+    def test_hidden_service_field_error_renders_instead_of_raising_500(self):
+        self.details(next_step="review")
+        with patch("apps.reservations.views.services.create_request",
+                   side_effect=ValidationError({"duration_minutes": "Lịch vượt giờ đóng cửa."})):
+            response = self.client.post(reverse("online_reservations:review"), {"agree": "on"})
+        self.assertContains(response, "Lịch vượt giờ đóng cửa.", status_code=200)
+        self.assertFalse(Reservation.objects.exists())
 
     def test_booking_page_has_photo_and_no_dish_inputs(self):
         response = self.client.get(reverse("online_reservations:create"))

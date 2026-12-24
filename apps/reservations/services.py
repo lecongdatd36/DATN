@@ -22,7 +22,7 @@ from core.menu_lock import lock_menu
 from apps.bookings.models import Booking
 from apps.bookings.permissions import has_booking_permission
 from apps.bookings.services import create_public_booking, transition_booking
-from apps.bookings.duration import planned_end
+from apps.bookings.scheduling import reservation_end
 from apps.bookings.hours import validate_booking_hours
 from apps.customers.validators import normalize_phone
 from apps.menu.models import Dish
@@ -76,7 +76,7 @@ def validate_request(*, full_name, phone, starts_at, duration_minutes, party_siz
         raise ValidationError(_("Tên khách hoặc số người không hợp lệ."))
     if mode not in Reservation.Mode.values or not starts_at or timezone.is_naive(starts_at) or starts_at <= timezone.now():
         raise ValidationError(_("Chế độ hoặc thời gian đặt bàn không hợp lệ."))
-    validate_booking_hours(starts_at, planned_end(starts_at, duration_minutes))
+    validate_booking_hours(starts_at, reservation_end(starts_at, duration_minutes))
     return name, normalize_phone(phone)
 
 
@@ -151,6 +151,7 @@ def hold_table(reservation, already_funded=False):
         party_size=reservation.party_size, area_id=reservation.area_id, duration_minutes=reservation.duration_minutes, note=reservation.note,
         apply_deposit_policy=False, table_id=reservation.preferred_table_id)
     reservation.booking = booking
+    reservation.duration_minutes = booking.duration_minutes
     reservation.status = "WAITING"
     reservation.hold_expires_at = min(now+timedelta(minutes=reservation.policy_snapshot["hold_minutes"]),reservation.starts_at)
     reservation.free_cancel_until = reservation.prep_starts_at if reservation.mode == "READY" else reservation.starts_at-timedelta(hours=reservation.policy_snapshot["free_cancel_hours"])
@@ -201,6 +202,7 @@ def create_request(*, full_name, phone, starts_at, party_size, duration_minutes,
             raise PermissionDenied(_("Mã gửi yêu cầu đã được sử dụng."))
         return existing
     name,phone = validate_request(full_name=full_name,phone=phone,starts_at=starts_at,duration_minutes=duration_minutes,party_size=party_size,mode=mode)
+    duration_minutes = int((reservation_end(starts_at, duration_minutes) - starts_at).total_seconds() // 60)
     policy = policy_snapshot()
     deposit_quote(policy=policy, party_size=party_size, mode=mode, seating_need=seating_need)
     if mode == "READY" and starts_at < timezone.now()+timedelta(minutes=policy["minimum_lead_minutes"]):
@@ -211,7 +213,7 @@ def create_request(*, full_name, phone, starts_at, party_size, duration_minutes,
         from apps.bookings.selectors import recommended_tables
         if seating_need != "STANDARD":
             raise ValidationError(_("Yêu cầu ghép bàn hoặc phòng riêng cần nhà hàng bố trí, không chọn bàn cụ thể."))
-        candidates = recommended_tables(starts_at=starts_at, ends_at=planned_end(starts_at, duration_minutes), party_size=party_size, area_id=area_id)
+        candidates = recommended_tables(starts_at=starts_at, ends_at=reservation_end(starts_at, duration_minutes), party_size=party_size, area_id=area_id)
         if not any(candidate.table.pk == preferred_table_id for candidate in candidates):
             raise ValidationError(_("Bàn bạn chọn không còn trống hoặc không phù hợp. Vui lòng quay lại chọn bàn khác."))
     reservation = Reservation.objects.create(full_name=name,phone=phone,starts_at=starts_at,party_size=party_size,
@@ -316,7 +318,9 @@ def review_request(*, actor, reservation_id, revision, action, note, starts_at=N
             raise ValidationError(_("Cần đủ thời gian cọc trước khi làm; giờ sẵn nằm trong 10 phút từ giờ hẹn."))
         if not starts_at or starts_at <= timezone.now() or not note.strip():
             raise ValidationError(_("Cần giờ hẹn hợp lệ và nội dung xác nhận bố trí với khách."))
-        validate_booking_hours(starts_at,planned_end(starts_at,row.duration_minutes))
+        end = reservation_end(starts_at, row.duration_minutes)
+        validate_booking_hours(starts_at, end)
+        row.duration_minutes = int((end - starts_at).total_seconds() // 60)
         if row.booking_id:
             Booking.objects.filter(pk=row.booking_id,status="PENDING").update(status="CANCELLED")
             row.booking=None

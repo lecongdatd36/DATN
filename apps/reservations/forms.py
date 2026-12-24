@@ -56,6 +56,10 @@ class ReservationDetailsForm(PublicReservationForm):
 
     def clean(self):
         data=super().clean()
+        if data.get("starts_at") and data.get("ends_at"):
+            # Public duration is derived from the same closing-capped slot
+            # shown during table selection, never from a posted hidden value.
+            data["duration_minutes"] = int((data["ends_at"] - data["starts_at"]).total_seconds() // 60)
         table=data.get("preferred_table")
         if table:
             if data.get("party_size") and table.capacity < data["party_size"]:

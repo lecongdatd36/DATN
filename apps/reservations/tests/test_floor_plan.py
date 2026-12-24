@@ -53,6 +53,19 @@ class FloorPlanTests(TestCase):
         self.assertIsNone(row.preferred_table_id)
         self.assertEqual(row.booking.table_id, self.center.pk)
 
+    def test_online_service_caps_late_arrival_before_checking_selected_table(self):
+        start = self.arrival.replace(hour=21, minute=0)
+        row = self.request_row(starts_at=start, duration_minutes=120, preferred_table_id=self.window.pk)
+        self.assertEqual(row.duration_minutes, 60)
+        self.assertEqual(row.booking.duration_minutes, 60)
+        self.assertEqual(timezone.localtime(row.booking.ends_at).hour, 22)
+
+    def test_online_service_rejects_after_last_arrival_without_creating_rows(self):
+        with self.assertRaises(ValidationError):
+            self.request_row(starts_at=self.arrival.replace(hour=21, minute=1))
+        self.assertFalse(Reservation.objects.exists())
+        self.assertFalse(Booking.objects.exists())
+
     def test_chosen_table_must_fit_area_capacity_and_seating_need(self):
         for extra in ({"preferred_table_id": self.outdoor.pk},
                 {"preferred_table_id": self.window.pk, "area_id": self.other_area.pk},
