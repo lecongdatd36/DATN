@@ -78,6 +78,29 @@ class BankTransferTests(TestCase):
         self.assertIn('Ngân hàng đã xác nhận', state['message'])
         self.assertEqual(state['return_url'], '')
 
+    def test_momo_concatenated_reference_is_matched_and_settles_only_once(self):
+        row = self.checkout()
+        data = self.payload(row)
+        data.update(code=None, content=f'NHAN TU 0000000000000 TRACE 295870 ND 123456789012{row.reference}C HUYEN TIENOQCH000Ro4NVMOMO123456789012MOM O')
+        for _ in range(2):
+            self.assertEqual(self.deliver(data).status_code, 201)
+        row.refresh_from_db()
+        self.assertEqual(row.status, 'PAID')
+        self.assertEqual(Payment.objects.count(), 1)
+        self.assertEqual(BankTransferReceipt.objects.count(), 1)
+
+    def test_momo_content_does_not_bypass_amount_check_or_match_two_references(self):
+        row = self.checkout()
+        data = self.payload(row)
+        data.update(code=None, content=f'163593324434{row.reference}C', transferAmount=1)
+        self.assertEqual(self.deliver(data).status_code, 201)
+        row.refresh_from_db()
+        self.assertEqual(row.status, 'REVIEW')
+        self.assertFalse(Payment.objects.exists())
+        data.update(id=98766, transferAmount=int(row.amount), content=f'prefix{row.reference}C otherCQ'+('A'*20))
+        self.assertEqual(self.deliver(data).status_code, 201)
+        self.assertFalse(BankTransferReceipt.objects.filter(provider_id='98766').exists())
+
     def test_bad_signature_old_timestamp_and_unsigned_body_cannot_mark_paid(self):
         row = self.checkout()
         data = self.payload(row)

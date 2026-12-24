@@ -73,10 +73,26 @@ class BankDepositTests(TestCase):
         self.assertEqual(row.amount, reservation.deposit_required)
         self.assertEqual(row.account_number, bank_tests.BANK['BANK_TRANSFER_ACCOUNT_NUMBER'])
 
+    def test_momo_concatenated_reference_confirms_deposit_once(self):
+        with self.at(self.now):
+            row = self.create()
+            data = self.data(row)
+            data.update(code=None, content=f'123456789012{row.reference}C HUYEN TIEN')
+            for _ in range(2):
+                self.assertEqual(self.deliver(data).status_code, 201)
+        row.refresh_from_db()
+        self.reservation.refresh_from_db()
+        self.assertEqual(row.status, 'PAID')
+        self.assertEqual(self.reservation.status, 'CONFIRMED')
+        self.assertEqual(DepositPayment.objects.filter(status='PAID').count(), 1)
+        self.assertEqual(BankTransferReceipt.objects.count(), 1)
+        self.assertFalse(Invoice.objects.exists())
+
     def test_late_money_does_not_restore_expired_booking(self):
         with self.at(self.now):
             row = self.create()
             data = self.data(row)
+            data.update(code=None, content=f'123456789012{row.reference}C HUYEN TIEN')
         with self.at(self.now+timedelta(minutes=20)):
             self.assertEqual(self.deliver(data).status_code,201)
         row.refresh_from_db()

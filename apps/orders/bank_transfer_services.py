@@ -129,7 +129,10 @@ def _receipt_fields(data):
     account = data.get('accountNumber') or ''
     if not re.fullmatch(r'[A-Za-z0-9]{1,19}', account):
         raise ValidationError('Invalid recipient')
-    matches = set(re.findall(r'(?<![A-Z0-9])CQ[A-F0-9]{20}(?![A-Z0-9])',
+    # Bank/MoMo narratives concatenate trace numbers and words directly with
+    # the fixed-length reference. Separators are not part of the QR contract.
+    # Still reject ambiguity when more than one distinct reference is present.
+    matches = set(re.findall(r'CQ[A-F0-9]{20}',
         ((data.get('code') or '') + ' ' + (data.get('content') or '')).upper()))
     reference = next(iter(matches)) if len(matches) == 1 else ''
     try:
